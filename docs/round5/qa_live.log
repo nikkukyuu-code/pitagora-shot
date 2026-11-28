@@ -1,0 +1,105 @@
+PASS phone version label バージョン 2026-11-29 07:18:11
+PASS phone picker visible, left of title {"l":5.375,"w":117.765625,"h":23,"titleLeft":128.5,"right":123.140625} lang=ja
+PASS phone stage1 entered {"mode":"play","id":1}
+PASS phone stage1 launchable object present {"a":[262.26026936433243,221.82235506620077],"b":[273.7571239472584,171.932624620603],"vis":true}
+PASS phone stage1 shot accepted (touch drag) {"used":true,"v":10.385393854778618}
+PASS phone stage1 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS phone stage1 back to menu menu
+PASS phone stage2 entered {"mode":"play","id":2}
+PASS phone stage2 launchable object present {"a":[206.74095072153256,295.5682838439977],"b":[205.9195035411376,236.47686810588087],"vis":true}
+PASS phone stage2 shot accepted (touch drag) {"used":true,"v":20.041186160362454}
+PASS phone stage2 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS phone stage2 back to menu menu
+PASS phone stage3 entered {"mode":"play","id":3}
+PASS phone stage3 launchable object present {"a":[206.74095072153256,295.5682838439977],"b":[207.43839883847102,236.47669529328587],"vis":true}
+PASS phone stage3 shot accepted (touch drag) {"used":true,"v":20.04065431242877}
+PASS phone stage3 result + ranking list {"mode":"result","shown":true,"score":"0","rows":19,"me":1,"note":""}
+PASS phone stage3 back to menu menu
+PASS phone stage4 entered {"mode":"play","id":4}
+PASS phone stage4 launchable object present {"a":[215.6974614070814,295.5682838439977],"b":[217.73810784324144,236.49702890176178],"vis":true}
+PASS phone stage4 shot accepted (touch drag) {"used":true,"v":20.05271089032988}
+PASS phone stage4 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS phone stage4 back to menu menu
+PASS phone stage5 entered {"mode":"play","id":5}
+PASS phone stage5 launchable object present {"a":[316.80896664985903,292.4882645129636],"b":[373.7128730364318,247.5851862841454],"vis":true}
+PASS phone stage5 shot accepted (touch drag) {"used":true,"v":16.801752572845743}
+PASS phone stage5 result + ranking list {"mode":"result","shown":true,"score":"0","rows":19,"me":1,"note":""}
+PASS phone stage5 back to menu menu
+PASS phone stage6 entered {"mode":"play","id":6}
+PASS phone stage6 launchable object present {"a":[206.74095072153256,295.5682838439977],"b":[206.79812669986188,236.47496894711682],"vis":true}
+PASS phone stage6 shot accepted (touch drag) {"used":true,"v":20.04065431242877}
+PASS phone stage6 result + ranking list {"mode":"result","shown":true,"score":"0","rows":19,"me":1,"note":""}
+PASS phone stage6 back to menu menu
+PASS phone stage7 entered {"mode":"play","id":7}
+PASS phone stage7 launchable object present {"a":[206.74095072153256,295.5682838439977],"b":[199.49226003762612,236.6411608970482],"vis":true}
+PASS phone stage7 shot accepted (touch drag) {"used":true,"v":20.12542739567766}
+PASS phone stage7 result + ranking list {"mode":"result","shown":true,"score":"0","rows":19,"me":1,"note":""}
+PASS phone stage7 back to menu menu
+PASS phone stage8 entered {"mode":"play","id":8}
+PASS phone stage8 launchable object present {"a":[206.74095072153256,295.5682838439977],"b":[201.60059919957723,236.5580517456867],"vis":true}
+PASS phone stage8 shot accepted (touch drag) {"used":true,"v":20.07211094203455}
+PASS phone stage8 result + ranking list {"mode":"result","shown":true,"score":"0","rows":19,"me":1,"note":""}
+PASS phone stage8 back to menu menu
+PASS phone stage9 entered {"mode":"play","id":9}
+PASS phone stage9 launchable object present {"a":[226.66208145577946,268.69984748724715],"b":[236.97520162568753,213.15460937460284],"vis":true}
+PASS phone stage9 shot accepted (touch drag) {"used":true,"v":10.516109838717613}
+PASS phone stage9 result + ranking list {"mode":"result","shown":true,"score":"3","rows":53,"me":1,"note":""}
+PASS phone stage9 back to menu menu
+PASS phone ranking page opens with rows (test API) {"open":true,"rows":20,"note":"オンラインランキング"}
+PASS phone ranking page closes 
+PASS phone console/page errors = 0 []
+PASS phone no HTTP>=400 []
+PASS phone 0 production ranking requests prod=0 test=20
+PASS pc version label バージョン 2026-11-29 07:18:11
+PASS pc picker visible, left of title {"l":416,"w":127.71875,"h":25,"titleLeft":549.71875,"right":543.71875} lang=ja
+PASS pc stage1 entered {"mode":"play","id":1}
+PASS pc stage1 launchable object present {"a":[702.8012109407596,247.66573623896193],"b":[715.6375048925701,191.96361001329456],"vis":true}
+PASS pc stage1 shot accepted (mouse drag) {"used":true,"v":10.361510579344454}
+PASS pc stage1 result + ranking list {"mode":"result","shown":true,"score":"0","rows":21,"me":1,"note":""}
+PASS pc stage1 back to menu menu
+PASS pc stage2 entered {"mode":"play","id":2}
+PASS pc stage2 launchable object present {"a":[640.813622164818,330.00342370931776],"b":[639.8964724002992,264.02757118617757],"vis":true}
+PASS pc stage2 shot accepted (mouse drag) {"used":true,"v":20.041381653388402}
+PASS pc stage2 result + ranking list {"mode":"result","shown":true,"score":"0","rows":21,"me":1,"note":""}
+PASS pc stage2 back to menu menu
+PASS pc stage3 entered {"mode":"play","id":3}
+PASS pc stage3 launchable object present {"a":[640.813622164818,330.00342370931776],"b":[641.5923263730501,264.0273782400764],"vis":true}
+PASS pc stage3 shot accepted (mouse drag) {"used":true,"v":20.041303773137326}
+PASS pc stage3 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS pc stage3 back to menu menu
+PASS pc stage4 entered {"mode":"play","id":4}
+PASS pc stage4 launchable object present {"a":[650.8136098234404,330.00342370931776],"b":[653.0920014754638,264.0500808126466],"vis":true}
+PASS pc stage4 shot accepted (mouse drag) {"used":true,"v":20.050470548868702}
+PASS pc stage4 result + ranking list {"mode":"result","shown":true,"score":"0","rows":21,"me":1,"note":""}
+PASS pc stage4 back to menu menu
+PASS pc stage5 entered {"mode":"play","id":5}
+PASS pc stage5 launchable object present {"a":[765.1894864768412,326.56499115795106],"b":[829.1673770622626,276.67841211519385],"vis":true}
+PASS pc stage5 shot accepted (mouse drag) {"used":true,"v":16.951208688128567}
+PASS pc stage5 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS pc stage5 back to menu menu
+PASS pc stage6 entered {"mode":"play","id":6}
+PASS pc stage6 launchable object present {"a":[640.813622164818,330.00342370931776],"b":[640.8774594221759,264.0254507661984],"vis":true}
+PASS pc stage6 shot accepted (mouse drag) {"used":true,"v":20.040525078666896}
+PASS pc stage6 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS pc stage6 back to menu menu
+PASS pc stage7 entered {"mode":"play","id":7}
+PASS pc stage7 launchable object present {"a":[640.813622164818,330.00342370931776],"b":[632.7204238284176,264.21100488505374],"vis":true}
+PASS pc stage7 shot accepted (mouse drag) {"used":true,"v":20.115222598284305}
+PASS pc stage7 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS pc stage7 back to menu menu
+PASS pc stage8 entered {"mode":"play","id":8}
+PASS pc stage8 launchable object present {"a":[640.813622164818,330.00342370931776],"b":[635.0743349836912,264.11821506454527],"vis":true}
+PASS pc stage8 shot accepted (mouse drag) {"used":true,"v":20.077934507865407}
+PASS pc stage8 result + ranking list {"mode":"result","shown":true,"score":"0","rows":20,"me":1,"note":""}
+PASS pc stage8 back to menu menu
+PASS pc stage9 entered {"mode":"play","id":9}
+PASS pc stage9 launchable object present {"a":[662.0239915455975,300.00478528744685],"b":[673.0307021760264,237.94705803607627],"vis":true}
+PASS pc stage9 shot accepted (mouse drag) {"used":true,"v":10.480383470863687}
+PASS pc stage9 result + ranking list {"mode":"result","shown":true,"score":"0","rows":54,"me":1,"note":""}
+PASS pc stage9 back to menu menu
+PASS pc ranking page opens with rows (test API) {"open":true,"rows":21,"note":"オンラインランキング"}
+PASS pc ranking page closes 
+PASS pc console/page errors = 0 []
+PASS pc no HTTP>=400 []
+PASS pc 0 production ranking requests prod=0 test=19
+QA 104/104 passed
