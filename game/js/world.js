@@ -140,6 +140,7 @@ export class Stage {
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hw, 0.5, (zn - zf) / 2).setFriction(0.8).setRestitution(0.1), pb);
       if (d.outerGround) { // the board sits in a larger meadow: solid ground beside the board (video f246: the matrix ball rests there)
         for (const sx of [-1, 1]) this.world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.5, (zn - zf) / 2 + 10).setTranslation(sx * (hw + 10), -0.5, (zf + zn) / 2).setFriction(0.6).setRestitution(0.3));
+        this.world.createCollider(RAPIER.ColliderDesc.cuboid(hw + 20, 0.5, 6).setTranslation(0, -0.5, zf - 6).setFriction(0.6).setRestitution(0.3));
       }
     }
   }
@@ -158,7 +159,7 @@ export class Stage {
     const wall = (x, z, sx, sz) => {
       if (this.physics) {
         const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, H / 2 - FLOOR_DEPTH, z));
-        this.world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, H / 2, sz / 2).setFriction(0.3).setRestitution(0.55), b);
+        this.world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, H / 2, sz / 2).setFriction(0.3).setRestitution(0.55).setCollisionGroups(0x0002FFFB), b);
       }
       if (z > this.zNear) return; // the near wall is not drawn for the strip camera
       // tall dark-grass walls are only visible to the strip camera (layer 1)
@@ -186,7 +187,7 @@ export class Stage {
   }
   // ---------- generic bodies ----------
   addBox(o) {
-    const { x, y, z, sx, sy, sz, ry = 0, mat = 'white', dyn = false, dens = 1, pick = true, kind = 'box', fric = 0.5, rest = 0.3 } = o;
+    const { x, y, z, sx, sy, sz, ry = 0, mat = 'white', dyn = false, dens = 1, pick = true, kind = 'box', fric = 0.5, rest = 0.3, groups } = o;
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     let material = mat === 'brick' ? null : this.mat(mat);
     if (mat === 'stone') { material = material.clone(); material.map = material.map.clone(); material.map.needsUpdate = true; material.map.repeat.set(Math.max(1, sx / 2.2), Math.max(1, sy / 2.2)); }
@@ -201,7 +202,8 @@ export class Stage {
     const bd = (dyn ? RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.3).setAngularDamping(0.6).setCcdEnabled(true) : RAPIER.RigidBodyDesc.fixed())
       .setTranslation(x, y, z).setRotation(q);
     const body = this.world.createRigidBody(bd);
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setDensity(dens).setFriction(fric).setRestitution(rest), body);
+    const cd = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setDensity(dens).setFriction(fric).setRestitution(rest); if (groups !== undefined) cd.setCollisionGroups(groups);
+    this.world.createCollider(cd, body);
     const it = { body, mesh, kind, dyn, pick: dyn && pick, type: mat, size: [sx, sy, sz] };
     if (dyn) this.items.push(it);
     return it;
@@ -275,7 +277,7 @@ export class Stage {
     const bd = float ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.5).setAngularDamping(0.8).setCcdEnabled(true);
     const body = this.world.createRigidBody(bd.setTranslation(x, H, z));
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, size / 2, size / 2).setDensity(1.4).setFriction(0.5).setRestitution(0.4), body);
-    const it = { body, mesh, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, size, size], mats, half: size / 2 };
+    const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, size, size], mats, half: size / 2 };
     if (!float) this.items.push(it); else (this.fixedCubes || (this.fixedCubes = [])).push(it);
     (this.cubes || (this.cubes = [])).push(it);
   }
@@ -283,7 +285,10 @@ export class Stage {
     const tex = T.shadowTexture();
     (this.cubes || []).forEach(c => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; const p = c.mesh.position; m.position.set(p.x + 1.6, 0.02, p.z - 0.1); this.group.add(m);
+      m.rotation.x = -Math.PI / 2; const p = c.mesh.position; m.position.set(p.x + 1.6, 0.02, p.z - 0.1);
+      // floating cubes: the video shadow sits below the cube, pulled toward the screen centre (least-squares fit over 6 cubes, stage 9 f4300, error <= 15 px)
+      if (c.float) { const [cx, cy] = c.px; const [sx, sz] = this.W(cx - 0.257 * (cx - 450) + 2.3, cy * 0.802 + 140.6, 0.02); m.position.set(sx, 0.02, sz); }
+      this.group.add(m);
     });
   }
   addAnimal(a) {
@@ -301,17 +306,18 @@ export class Stage {
   // ---------- special builders ----------
   buildRuins() {
     const d = this.def;
-    const pts = d.stones.map(p => this.W(p[0], p[1], 1.7));
+    const SH = d.stoneH || 3.0; const pts = d.stones.map(p => this.W(p[0], p[1], SH * 0.57));
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     this.ruinC = [cx, cz];
     const yaws = d.stones.map(p => p[2] || 0); let k = 0;
     pts.forEach(([x, z]) => {
-      this.addBox({ x, y: 1.5, z, sx: d.stones[k][3] || 3.1, sy: 3.0, sz: d.stones[k][4] || 0.85, ry: yaws[k++] * Math.PI / 180, mat: 'brick', dyn: true, dens: 1.3, rest: 0.25 });
+      this.addBox({ x, y: SH / 2, z, sx: d.stones[k][3] || 3.1, sy: SH, sz: d.stones[k][4] || 0.85, ry: yaws[k++] * Math.PI / 180, mat: 'brick', dyn: true, dens: 1.3, groups: 0x0004FFFD, rest: 0.25 });
     });
-    const [mx, mz] = this.W(d.midStone[0], d.midStone[1], 1.4);
-    this.addBox({ x: mx, y: 1.4, z: mz, sx: 3.0, sy: 2.8, sz: 1.0, ry: 0.0, mat: 'brick', dyn: true, dens: 1.3 });
-    const [dx, dz] = this.W(d.diagStone[0], d.diagStone[1], 1.4);
-    this.addBox({ x: dx, y: 1.4, z: dz, sx: 3.6, sy: 2.8, sz: 0.7, ry: 1.0, mat: 'brick', dyn: true, dens: 1.3 });
+    const ms = d.midStone, ds = d.diagStone;
+    const [mx, mz] = this.W(ms[0], ms[1], SH * 0.57);
+    this.addBox({ x: mx, y: SH / 2, z: mz, sx: ms[3] || 3.0, sy: SH, sz: ms[4] || 1.0, ry: (ms[2] || 0) * Math.PI / 180, mat: 'brick', dyn: true, dens: 1.3, groups: 0x0004FFFD });
+    const [dx, dz] = this.W(ds[0], ds[1], SH * 0.57);
+    this.addBox({ x: dx, y: SH / 2, z: dz, sx: ds[3] || 3.6, sy: SH, sz: ds[4] || 0.7, ry: (ds[2] === undefined ? 57.3 : ds[2]) * Math.PI / 180, mat: 'brick', dyn: true, dens: 1.3, groups: 0x0004FFFD });
     // white ring painted on the floor: runs through the ring stones (open towards the front)
     {
       const mat = this.mat('ring'); const order = pts.map((p, n) => ({ p, a: Math.atan2(p[1] - cz, p[0] - cx) })).sort((a, b) => a.a - b.a).map(o => o.p);

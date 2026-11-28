@@ -33,7 +33,8 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 2000);
 const stripCam = new THREE.PerspectiveCamera(60, 6, 0.3, 2000); stripCam.layers.enable(0); stripCam.layers.enable(1);
 const GAME_POS = new THREE.Vector3(0, C.CAM_H, C.CAM_Z), GAME_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-C.PHI, 0, 0));
 const MENU_POS = new THREE.Vector3(0, C.F / MENU_PX, -9), MENU_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-const STRIP_POS = new THREE.Vector3(0, 24, 43), STRIP_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.38, 0, 0));
+// strip camera fitted to the video's top strip (hole/corner homography, stage 4 f3440): camera above the near edge of the board, 9.2 high, 11 deg down, vertical fov ~50 deg
+let STRIP_F = 154.5; const STRIP_POS = new THREE.Vector3(-0.1, 9.23, 16.0), STRIP_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.192, 0, 0));
 let W = 1, H = 1, S = 1, stripH = 100;
 function layout() {
   W = innerWidth; H = innerHeight;
@@ -46,7 +47,7 @@ function layout() {
   cam.updateProjectionMatrix();
   const cy = 360 * S; cam.projectionMatrix.elements[9] = 2 * cy / H - 1; cam.projectionMatrix.elements[8] = 0;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  stripCam.aspect = W / stripH; stripCam.fov = 2 * Math.atan(Math.tan(30 * Math.PI / 180) * stripH / W) * 180 / Math.PI;
+  stripCam.aspect = W / stripH; stripCam.fov = 2 * Math.atan((stripH / 2) / (STRIP_F * S)) * 180 / Math.PI;
   stripCam.updateProjectionMatrix();
   placeMenu(); placeLabels();
 }
@@ -333,7 +334,7 @@ function frame(now) {
   }
   render(); requestAnimationFrame(frame);
 }
-window.__game = { pause(b) { paused = b; }, render() { render(); }, forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v)); }, get stage() { return stage; }, get scene() { return scene; }, get previews() { return previews; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
+window.__game = { setStrip(f, x, y, z, p) { STRIP_F = f; STRIP_POS.set(x, y, z); STRIP_Q.setFromEuler(new THREE.Euler(-p * Math.PI / 180, 0, 0)); stripCam.position.copy(STRIP_POS); stripCam.quaternion.copy(STRIP_Q); layout(); }, pause(b) { paused = b; }, render() { render(); }, forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v)); }, get stage() { return stage; }, get scene() { return scene; }, get previews() { return previews; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
 
 (async function init() {
   setLang(detectLang()); buildLangs(); buildMenuButtons(); buildMenu(); layout(); refreshText();

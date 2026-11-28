@@ -28,7 +28,7 @@ export function detectLang() {
   const s = localStorage.getItem('pitagora.lang'); if (s && D[s]) return s;
   const n = (navigator.language || 'ja').toLowerCase();
   if (n.startsWith('zh')) return /tw|hk|hant/.test(n) ? 'zh-TW' : 'zh';
-  const b = n.split('-')[0]; return D[b] ? b : 'en';
+  const b = n.split('-')[0]; return (D[b] && b !== 'en') ? b : 'ja'; // Japanese by default (the video is Japanese); other supported browser languages are honoured
 }
 export function setLang(l) { if (D[l]) { cur = l; localStorage.setItem('pitagora.lang', l); document.documentElement.lang = l; } }
 export function getLang() { return cur; }
