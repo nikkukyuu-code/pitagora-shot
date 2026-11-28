@@ -61,8 +61,8 @@ export function numberTexture(n, red) {
   const c = canvas(256, 256), x = c.getContext('2d');
   x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 256, 256);
   x.strokeStyle = '#bbb'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 250);
-  x.fillStyle = red ? '#e01010' : '#111'; x.font = 'italic bold 150px Arial, Helvetica, sans-serif';
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 128, 140);
+  x.fillStyle = red ? '#e01010' : '#111'; x.font = 'bold 175px Arial, Helvetica, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 128, 138);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return cache[k] = t;
 }
 // the black "matrix letters" ball used as the pull handle
@@ -95,4 +95,34 @@ export function shadowTexture() {
   const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(0,0,0,0.92)'); g.addColorStop(0.7, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return cache.shadow = new THREE.CanvasTexture(c);
+}
+
+// white ball with a golf-ball like dimple pattern (the giant ball of hole 7)
+export function dimpleTexture() {
+  if (cache.dimple) return cache.dimple;
+  const c = canvas(256, 128), x = c.getContext('2d'); x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 256, 128);
+  const r = rng(7);
+  for (let i = 0; i < 520; i++) { const px = r() * 256, py = r() * 128; const g = x.createRadialGradient(px, py, 0, px, py, 3.2); g.addColorStop(0, 'rgba(150,150,150,0.55)'); g.addColorStop(1, 'rgba(150,150,150,0)'); x.fillStyle = g; x.fillRect(px - 4, py - 4, 8, 8); }
+  const t = tex(c); return cache.dimple = t;
+}
+
+// dark charcoal brick wall (ring stones of stage 1) and its light weathered top
+export function brickTexture() {
+  if (cache.brick) return cache.brick;
+  const c = canvas(256, 256), x = c.getContext('2d'), r = rng(7);
+  x.fillStyle = '#1b1b1d'; x.fillRect(0, 0, 256, 256);
+  const rows = 8, rh = 256 / rows;
+  for (let j = 0; j < rows; j++) {
+    const off = (j % 2) * 32;
+    for (let i = -1; i < 5; i++) {
+      const g = 62 + r() * 34; x.fillStyle = `rgb(${g},${g},${g + 4})`;
+      x.fillRect(i * 64 + off + 2, j * rh + 2, 60, rh - 4);
+    }
+  }
+  const t = tex(c); return cache.brick = t;
+}
+export function stoneTopTexture() {
+  if (cache.stonetop) return cache.stonetop;
+  const c = canvas(128, 128), x = c.getContext('2d'); noiseFill(x, 128, 128, '#a4a4a0', 60, 5);
+  return cache.stonetop = tex(c);
 }

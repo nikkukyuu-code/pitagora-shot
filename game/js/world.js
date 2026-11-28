@@ -6,20 +6,22 @@ import { makeAnimal, walkCycle } from './models.js';
 
 export const GRAVITY = 40;                    // d/s^2 (tuned against the video's fall/roll timing)
 export const MAX_LAUNCH = 32;                 // d/s, measured top shot speed ~30
+export const ROLL_RES = 2.6;                  // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
 export const TICK_HZ = 20;                    // timer ticks per second (measured 20.05/s)
 export const SPIN_PERIOD = 5.0, SPIN_ON = 2.5, SPIN_OMEGA = 6.3; // measured: 2.5 s on / 2.5 s off, ~1 rev/s
 export const HOLE_SIZE = 2.0, FLOOR_DEPTH = 6;
 
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
 export const BALL_TYPES = {
-  white:  { r: 0.5,  dens: 1.0, rest: 0.55, fric: 0.5, ld: 0.45, ad: 0.6, color: 0xf6f6f6, shin: 70, label: 'white' },
-  blue:   { r: 0.5,  dens: 1.1, rest: 0.60, fric: 0.5, ld: 0.45, ad: 0.6, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
-  dark:   { r: 0.5,  dens: 2.6, rest: 0.40, fric: 0.5, ld: 0.40, ad: 0.5, color: 0x3b3b3e, shin: 120, label: 'dark steel' },
-  silver: { r: 0.55, dens: 2.0, rest: 0.45, fric: 0.45, ld: 0.40, ad: 0.5, color: 0x9a9c9c, shin: 110, label: 'silver' },
-  big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.45, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'big white' },
-  table:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.45, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'table white' },
-  matrix: { r: 1.75, dens: 0.8, rest: 0.45, fric: 0.45, ld: 0.35, ad: 0.5, color: 0xffffff, shin: 30, label: 'matrix', tex: 'matrix' },
-  pearl:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.45, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'x' }
+  white:  { r: 0.5,  dens: 1.0, rest: 0.55, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf6f6f6, shin: 70, label: 'white' },
+  blue:   { r: 0.5,  dens: 1.1, rest: 0.60, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
+  dark:   { r: 0.5,  dens: 2.6, rest: 0.40, fric: 0.5, ld: 0.05, ad: 0.5, color: 0x3b3b3e, shin: 120, label: 'dark steel' },
+  silver: { r: 0.85, dens: 2.0, rest: 0.45, fric: 0.45, ld: 0.05, ad: 0.5, color: 0xa4a6a8, shin: 12, label: 'silver' },
+  big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'big white' },
+  table:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'table white' },
+  matrix: { r: 1.75, dens: 0.8, rest: 0.45, fric: 0.45, ld: 0.05, ad: 0.5, color: 0xffffff, shin: 30, label: 'matrix', tex: 'matrix' },
+  giant:  { r: 2.9,  dens: 0.9, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.5, color: 0xf6f6f6, shin: 50, label: 'giant', tex: 'dimple' },
+  pearl:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'x' }
 };
 const ballGeo = new THREE.SphereGeometry(1, 28, 18);
 
@@ -34,6 +36,7 @@ export class Stage {
     this.animals = [];
     this.holes = [];
     this.popups = [];
+    this.rand = (() => { let a = (0x9e3779b9 ^ (id * 2654435761)) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(); // seeded: simulation is deterministic
     this.score = 0; this.shotUsed = false; this.ticks = 0; this.over = false; this.time = 0;
     this.restTimer = 0; this.spawnQueue = []; this.pendingLabels = [];
     this.holeEvents = [];
@@ -52,6 +55,7 @@ export class Stage {
     this.buildEnvironment();
     (d.holes || []).forEach(h => { const [x, z] = this.W(h[0], h[1]); this.holes.push({ x: x, z: z, v: h[2] }); });
     this.holes.forEach(h => this.holePit(h));
+    this.addDecals();
     if (d.ruins) this.buildRuins();
     if (d.pinball) this.buildPinball();
     if (d.pads) d.pads.forEach(p => { const [x, z] = this.W(p[0], p[1], 0.1); this.addBox({ x, y: 0.12, z, sx: 0.95, sy: 0.24, sz: 0.95, mat: 'white', dyn: false }); });
@@ -83,6 +87,8 @@ export class Stage {
       case 'beige': m = new THREE.MeshLambertMaterial({ color: 0xe8dcb8 }); break;
       case 'dark': m = new THREE.MeshLambertMaterial({ color: 0x4a4030 }); break;
       case 'yellow': m = new THREE.MeshLambertMaterial({ color: 0xe8d070 }); break;
+      case 'barside': m = new THREE.MeshLambertMaterial({ color: 0x5b4a2c }); break;
+      case 'rodside': m = new THREE.MeshLambertMaterial({ color: 0xcfc9b0 }); break;
       case 'pit': m = new THREE.MeshLambertMaterial({ color: 0x40281a, side: THREE.DoubleSide }); break;
       case 'pitbot': m = new THREE.MeshBasicMaterial({ color: 0x120a05 }); break;
       case 'ring': m = new THREE.MeshBasicMaterial({ color: 0xffffff }); break;
@@ -114,13 +120,22 @@ export class Stage {
       this.holes0 = (d.holes || []).map(h => this.W(h[0], h[1]));
       this.holes0.forEach(([x, z]) => { const s = HOLE_SIZE / 2; xs.push(x - s, x + s); zs.push(z - s, z + s); });
       xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
+      // one triangle-mesh collider for the whole floor top (no seams -> no ghost collisions for fast balls), pit walls included
+      const verts = [], idx = [], vid = new Map();
+      const V = (x, y, z) => { const k = x.toFixed(4) + '|' + y + '|' + z.toFixed(4); if (!vid.has(k)) { vid.set(k, verts.length / 3); verts.push(x, y, z); } return vid.get(k); };
+      const isHole = (cx, cz) => this.holes0.some(([x, z]) => Math.abs(cx - x) < HOLE_SIZE / 2 && Math.abs(cz - z) < HOLE_SIZE / 2);
       for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
         const w = xs[i + 1] - xs[i], l = zs[j + 1] - zs[j]; if (w < 0.01 || l < 0.01) continue;
-        const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2;
-        if (this.holes0.some(([x, z]) => Math.abs(cx - x) < HOLE_SIZE / 2 && Math.abs(cz - z) < HOLE_SIZE / 2)) continue;
-        const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, -FLOOR_DEPTH / 2, cz));
-        this.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, FLOOR_DEPTH / 2, l / 2).setFriction(0.6).setRestitution(0.3), b);
+        const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (isHole(cx, cz)) continue;
+        const a = V(xs[i], 0, zs[j]), b = V(xs[i + 1], 0, zs[j]), c = V(xs[i + 1], 0, zs[j + 1]), d = V(xs[i], 0, zs[j + 1]);
+        idx.push(a, d, c, a, c, b);
       }
+      this.holes0.forEach(([hx, hz]) => {
+        const sh = HOLE_SIZE / 2, D = FLOOR_DEPTH, C = [[hx - sh, hz - sh], [hx + sh, hz - sh], [hx + sh, hz + sh], [hx - sh, hz + sh]];
+        for (let k = 0; k < 4; k++) { const [x0, z0] = C[k], [x1, z1] = C[(k + 1) % 4]; const a = V(x0, 0, z0), b = V(x1, 0, z1), c = V(x1, -D, z1), d = V(x0, -D, z0); idx.push(a, b, c, a, c, d); }
+      });
+      const tm = RAPIER.ColliderDesc.trimesh(new Float32Array(verts), new Uint32Array(idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED);
+      this.world.createCollider(tm.setFriction(0.6).setRestitution(0.3), this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
       const pb = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -FLOOR_DEPTH - 0.5, (zf + zn) / 2));
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hw, 0.5, (zn - zf) / 2).setFriction(0.8).setRestitution(0.1), pb);
     }
@@ -170,8 +185,13 @@ export class Stage {
   addBox(o) {
     const { x, y, z, sx, sy, sz, ry = 0, mat = 'white', dyn = false, dens = 1, pick = true, kind = 'box', fric = 0.5, rest = 0.3 } = o;
     const geo = new THREE.BoxGeometry(sx, sy, sz);
-    let material = this.mat(mat);
+    let material = mat === 'brick' ? null : this.mat(mat);
     if (mat === 'stone') { material = material.clone(); material.map = material.map.clone(); material.map.needsUpdate = true; material.map.repeat.set(Math.max(1, sx / 2.2), Math.max(1, sy / 2.2)); }
+    if (mat === 'brick') {
+      const side = new THREE.MeshLambertMaterial({ map: T.brickTexture().clone() }); side.map.needsUpdate = true; side.map.repeat.set(Math.max(1, sx / 1.6), Math.max(1, sy / 1.6));
+      const top = new THREE.MeshLambertMaterial({ map: T.stoneTopTexture() }), sideE = new THREE.MeshLambertMaterial({ map: T.brickTexture() });
+      material = [sideE, sideE, top, sideE, side, side];
+    }
     const mesh = new THREE.Mesh(geo, material); mesh.position.set(x, y, z); mesh.rotation.y = ry; this.group.add(mesh);
     if (!this.physics) return { mesh };
     const q = { x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) };
@@ -195,9 +215,13 @@ export class Stage {
     }
   }
   addBar(b) {
-    const [px, py, len, ang, mat = 'cream'] = b; const [x, z] = this.W(px, py, 0.4);
-    const th = 0.7, hh = 0.9;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), this.mat(mat)); mesh.position.set(x, hh / 2, z); this.group.add(mesh);
+    const [px, py, len, ang, mat = 'cream'] = b;
+    const sty = mat === 'plank' ? { th: 0.9, hh: 1.5 } : mat === 'rod' ? { th: 0.22, hh: 0.45 } : (mat === 'grey' || mat === 'wood' || mat === 'dark') ? { th: 0.8, hh: 0.6 } : { th: 0.7, hh: 0.9 };
+    const th = sty.th, hh = sty.hh; const [x, z] = this.W(px, py, hh / 2);
+    const mats = (mat === 'cream' || mat === 'plank' || mat === 'rod')
+      ? (() => { const side = this.mat(mat === 'rod' ? 'rodside' : 'barside'), top = this.mat(mat === 'rod' ? 'ring' : 'cream'); return [side, side, top, side, side, side]; })()
+      : this.mat(mat);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), mats); mesh.position.set(x, hh / 2, z); this.group.add(mesh);
     const rec = { mesh, ang0: ang * Math.PI / 180, ang: ang * Math.PI / 180, x, z, hh, kind: 'bar' };
     mesh.rotation.y = rec.ang;
     if (this.physics) {
@@ -207,6 +231,20 @@ export class Stage {
     }
     this.movers.push(rec); return rec;
   }
+  // flat painted decals (no physics): ovals with the hole cut-outs, rectangles
+  addDecals() {
+    const d = this.def, g = this.group;
+    (d.ovals || []).forEach(o => {
+      const [cx, cz, rx, rz, col, y = 0.02] = o; const sh = new THREE.Shape();
+      sh.absellipse(cx, -cz, rx, rz, 0, Math.PI * 2, false);
+      this.holes.forEach(h => { if (((h.x - cx) / rx) ** 2 + ((h.z - cz) / rz) ** 2 < 1.1) { const s = HOLE_SIZE / 2, p = new THREE.Path(); p.moveTo(h.x - s, -(h.z - s)); p.lineTo(h.x - s, -(h.z + s)); p.lineTo(h.x + s, -(h.z + s)); p.lineTo(h.x + s, -(h.z - s)); p.closePath(); sh.holes.push(p); } });
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh, 48), new THREE.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m);
+    });
+    (d.rects || []).forEach(r => {
+      const [x0, z0, x1, z1, col, y = 0.03] = r;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); g.add(m);
+    });
+  }
   addBallPx(px, py, kind) {
     const bt = BALL_TYPES[kind] || BALL_TYPES.white; const [x, z] = this.W(px, py, bt.r);
     return this.addBall(x, bt.r, z, kind);
@@ -215,6 +253,7 @@ export class Stage {
     const bt = BALL_TYPES[kind] || BALL_TYPES.white;
     const mat = new THREE.MeshPhongMaterial({ color: bt.color, shininess: bt.shin, specular: 0x888888 });
     if (bt.tex === 'matrix') mat.map = T.matrixTexture();
+    if (bt.tex === 'dimple') mat.map = T.dimpleTexture();
     const mesh = new THREE.Mesh(ballGeo, mat); mesh.scale.setScalar(bt.r); mesh.position.set(x, y, z); this.group.add(mesh);
     if (!this.physics) return { mesh };
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setLinearDamping(bt.ld).setAngularDamping(bt.ad).setCcdEnabled(true));
@@ -225,9 +264,9 @@ export class Stage {
   }
   addCube(c) {
     const [px, py, n] = c, float = this.def.cubeStyle === 'float';
-    const size = float ? 3.0 : 1.8, H = float ? 3.7 : size / 2;
+    const size = float ? 3.0 : 1.4, H = float ? 3.7 : size / 2;
     const [x, z] = this.W(px, py, H);
-    const mats = [0, 1, 2, 3, 4, 5].map(() => new THREE.MeshLambertMaterial({ map: T.numberTexture(n, false) }));
+    const mats = [0, 1, 2, 3, 4, 5].map(() => new THREE.MeshLambertMaterial({ map: T.numberTexture(n, false), emissive: 0x555555 }));
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mats); mesh.position.set(x, H, z); this.group.add(mesh);
     if (!this.physics) return;
     const bd = float ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.5).setAngularDamping(0.8).setCcdEnabled(true);
@@ -247,7 +286,7 @@ export class Stage {
   addAnimal(a) {
     const g = makeAnimal(a.kind); this.group.add(g);
     const path = a.path.slice(); const [sx, sz] = this.W(a.px[0], a.px[1]);
-    const rec = { g, path, i: 0, x: sx, z: sz, speed: a.speed, t: Math.random() * 5, ud: g.userData, kind: 'animal' };
+    const rec = { g, path, i: 0, x: sx, z: sz, speed: a.speed, t: this.rand() * 5, ud: g.userData, kind: 'animal' };
     g.position.set(sx, 0, sz);
     if (this.physics) {
       const u = g.userData;
@@ -262,19 +301,23 @@ export class Stage {
     const pts = d.stones.map(p => this.W(p[0], p[1], 1.7));
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     this.ruinC = [cx, cz];
+    const yaws = d.stones.map(p => p[2] || 0); let k = 0;
     pts.forEach(([x, z]) => {
-      const ang = Math.atan2(z - cz, x - cx);
-      this.addBox({ x, y: 1.3, z, sx: 3.1, sy: 2.6, sz: 0.75, ry: -ang, mat: 'stone', dyn: true, dens: 1.3, rest: 0.25 });
+      this.addBox({ x, y: 1.5, z, sx: d.stones[k][3] || 3.1, sy: 3.0, sz: d.stones[k][4] || 0.85, ry: yaws[k++] * Math.PI / 180, mat: 'brick', dyn: true, dens: 1.3, rest: 0.25 });
     });
     const [mx, mz] = this.W(d.midStone[0], d.midStone[1], 1.4);
-    this.addBox({ x: mx, y: 1.4, z: mz, sx: 3.0, sy: 2.8, sz: 1.0, ry: 0.0, mat: 'stone', dyn: true, dens: 1.3 });
+    this.addBox({ x: mx, y: 1.4, z: mz, sx: 3.0, sy: 2.8, sz: 1.0, ry: 0.0, mat: 'brick', dyn: true, dens: 1.3 });
     const [dx, dz] = this.W(d.diagStone[0], d.diagStone[1], 1.4);
-    this.addBox({ x: dx, y: 1.4, z: dz, sx: 3.6, sy: 2.8, sz: 0.7, ry: 1.0, mat: 'stone', dyn: true, dens: 1.3 });
-    // white broken ring painted on the floor
-    const R = 8.4, mat = this.mat('ring');
-    for (let i = 0; i < 22; i++) {
-      if (i % 4 === 3) continue; const a = i / 22 * Math.PI * 2;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.04, 0.34), mat); m.position.set(cx + Math.cos(a) * R * 0.98, 0.03, cz + Math.sin(a) * R * 1.12); m.rotation.y = -(a + Math.PI / 2); this.group.add(m);
+    this.addBox({ x: dx, y: 1.4, z: dz, sx: 3.6, sy: 2.8, sz: 0.7, ry: 1.0, mat: 'brick', dyn: true, dens: 1.3 });
+    // white ring painted on the floor: runs through the ring stones (open towards the front)
+    {
+      const mat = this.mat('ring'); const order = pts.map((p, n) => ({ p, a: Math.atan2(p[1] - cz, p[0] - cx) })).sort((a, b) => a.a - b.a).map(o => o.p);
+      // open gap at the bottom of the ring (largest angular gap)
+      for (let n = 0; n < order.length - 1; n++) {
+        const [x0, z0] = order[n], [x1, z1] = order[n + 1]; const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+        const a0 = Math.atan2(z0 - cz, x0 - cx), a1 = Math.atan2(z1 - cz, x1 - cx); if (a1 - a0 > 1.0) continue;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(len + 0.3, 0.04, 0.55), mat); m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.rotation.y = -Math.atan2(dz, dx); this.group.add(m);
+      }
     }
     // raised wooden table with its leg
     const tb = d.table, cs = tb.top.map(p => this.W(p[0], p[1], tb.H));
@@ -299,19 +342,23 @@ export class Stage {
   buildPinball() {
     const d = this.def, g = this.group;
     // wooden arch: floor band plus two walls following the polyline
-    const pts = d.arch.map(p => this.W(p[0], p[1], 0));
-    const half = 1.75;
+    const AO = (typeof window !== 'undefined' && window.__arch) || {}; const pts = d.arch.map(p => this.W(p[0], p[1] + (AO.dy || d.archDy || 0), 0)); const half = AO.half || d.archHalf || 1.75, wH = AO.h || d.archH || 2.2, wT = AO.t || d.archT || 0.5;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, nx = -dz / len, nz = dx / len;
       const band = new THREE.Mesh(new THREE.BoxGeometry(len + 0.3, 0.12, half * 2), this.mat('wood')); band.position.set(mx, 0.06, mz); band.rotation.y = -ang; g.add(band);
-      for (const s of [-1, 1]) this.addBox({ x: mx + nx * half * s, y: 1.1, z: mz + nz * half * s, sx: len + 0.35, sy: 2.2, sz: 0.5, ry: -ang, mat: s > 0 ? 'wood' : 'dwood', dyn: false, rest: 0.45 });
+      for (const s of [-1, 1]) this.addBox({ x: mx + nx * half * s, y: wH / 2, z: mz + nz * half * s, sx: len + 0.35, sy: wH, sz: wT, ry: -ang, mat: s > 0 ? 'wood' : 'dwood', dyn: false, rest: 0.45 });
     }
-    // pegs
+    // pegs: short white cylinders lying flat on the board (measured from the video: [px,py,yawDeg,len])
     (d.pegs || []).forEach(p => {
-      const [x, z] = this.W(p[0], p[1], 0.6);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8), this.mat('white')); m.position.set(x, 0.6, z); g.add(m);
-      if (this.physics) { const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, 0.6, z)); this.world.createCollider(RAPIER.ColliderDesc.cylinder(0.6, 0.2).setRestitution(0.6).setFriction(0.2), b); }
+      const R = 0.25, [x, z] = this.W(p[0], p[1], R); const yaw = (p[2] || 0) * Math.PI / 180, len = p[3] || 1.25;
+      const geo = new THREE.CapsuleGeometry(R, Math.max(0.1, len - 2 * R), 3, 10); geo.rotateZ(Math.PI / 2);
+      const m = new THREE.Mesh(geo, this.mat('white')); m.position.set(x, R, z); m.rotation.y = yaw; g.add(m);
+      if (this.physics) {
+        const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, R, z));
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, Math.PI / 2, 'YXZ'));
+        this.world.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (len - 2 * R) / 2), R).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setRestitution(0.6).setFriction(0.2), b);
+      }
     });
   }
   // ---------- simulation ----------
@@ -324,6 +371,12 @@ export class Stage {
       if (spin) m.ang += SPIN_OMEGA * dt * (m.dir || 1);
       m.body.setNextKinematicRotation({ x: 0, y: Math.sin(m.ang / 2), z: 0, w: Math.cos(m.ang / 2) });
     });
+    // rolling resistance: a ball rolling on the floor loses speed at a constant rate (linear and spin together)
+    this.items.forEach(it => {
+      if (it.kind !== 'ball' || !it.alive) return; const b = it.body, v = b.linvel(), p = b.translation(); const sp = Math.hypot(v.x, v.z);
+      if (sp < 1e-3 || p.y > it.r + 0.2) return; const f = Math.max(0, sp - (it.rr || ROLL_RES) * dt) / sp;
+      b.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, true); const w = b.angvel(); b.setAngvel({ x: w.x * f, y: w.y, z: w.z * f }, true);
+    });
     this.animals.forEach(a => {
       const tgt = a.path[a.i % a.path.length]; const dx = tgt[0] - a.x, dz = tgt[1] - a.z, dist = Math.hypot(dx, dz);
       if (dist < 0.2) { a.i++; } else { a.x += dx / dist * a.speed * dt; a.z += dz / dist * a.speed * dt; a.rot = Math.atan2(-dx, -dz); }
@@ -333,7 +386,7 @@ export class Stage {
     // queued spawns (number cubes release balls)
     for (let i = this.spawnQueue.length - 1; i >= 0; i--) {
       const s = this.spawnQueue[i]; s.t -= dt;
-      if (s.t <= 0) { s.n--; s.t += 0.11; const j = (Math.random() - 0.5) * 0.4; this.addBall(s.x + j, s.y, s.z + j * 0.5, 'white', { x: j * 2, y: 0, z: 0 }); if (s.n <= 0) this.spawnQueue.splice(i, 1); }
+      if (s.t <= 0) { s.n--; s.t += 0.11; const j = (this.rand() - 0.5) * 0.4; this.addBall(s.x + j, s.y, s.z + j * 0.5, 'white', { x: j * 2, y: 0, z: 0 }); if (s.n <= 0) this.spawnQueue.splice(i, 1); }
     }
     this.world.step();
     if (this.shotUsed && !this.over) { this.ticks += dt * TICK_HZ; }

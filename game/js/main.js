@@ -266,7 +266,7 @@ function release(e) {
   it.body.collider(0).setSensor(false); it.body.setGravityScale(1, true);
   if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); return; }
   const v = pull.clone().multiplyScalar(-WORLD.MAX_LAUNCH / MAX_PULL);
-  it.body.setLinvel({ x: v.x, y: 0, z: v.z }, true); stage.shotUsed = true; stage.shotItem = it; stage.shotInfo = { pull: pull.length(), v: v.length(), dir: [v.x, v.z] };
+  it.body.setLinvel({ x: v.x, y: 0, z: v.z }, true); if (it.r) it.body.setAngvel({ x: v.z / it.r, y: 0, z: -v.x / it.r }, true); /* launched rolling (no initial slip) */ stage.shotUsed = true; stage.shotItem = it; stage.shotInfo = { pull: pull.length(), v: v.length(), dir: [v.x, v.z] };
 }
 canvas.addEventListener('pointerup', e => release(e));
 canvas.addEventListener('pointercancel', e => release(e));
@@ -320,11 +320,11 @@ $('btnReset').addEventListener('click', () => { if (mode === 'play' || mode === 
 $('btnRetry').addEventListener('click', () => { if (mode === 'result') resetStage(); });
 
 // ---------- main loop ----------
-let acc = 0, prev = performance.now(), lastScore = 0;
+let acc = 0, prev = performance.now(), lastScore = 0, paused = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
   if (mode === 'trans') stepTrans(dt);
-  else if ((mode === 'play' || mode === 'result') && stage) {
+  else if ((mode === 'play' || mode === 'result') && stage && !paused) {
     acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 5) { stage.update(1 / 60); acc -= 1 / 60; } if (n >= 5) acc = 0;
     const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v));
     if (stage.score !== lastScore) { lastScore = stage.score; const sb = $('scoreBox'); sb.classList.add('flash'); setTimeout(() => sb.classList.remove('flash'), 130); }
@@ -333,7 +333,7 @@ function frame(now) {
   }
   render(); requestAnimationFrame(frame);
 }
-window.__game = { forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v)); }, get stage() { return stage; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
+window.__game = { pause(b) { paused = b; }, render() { render(); }, forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v)); }, get stage() { return stage; }, get scene() { return scene; }, get previews() { return previews; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
 
 (async function init() {
   setLang(detectLang()); buildLangs(); buildMenuButtons(); buildMenu(); layout(); refreshText();
