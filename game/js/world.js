@@ -39,7 +39,7 @@ export class Stage {
     this.rand = (() => { let a = (0x9e3779b9 ^ (id * 2654435761)) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(); // seeded: simulation is deterministic
     this.score = 0; this.shotUsed = false; this.ticks = 0; this.over = false; this.time = 0;
     this.restTimer = 0; this.spawnQueue = []; this.pendingLabels = [];
-    this.holeEvents = [];
+    this.holeEvents = []; this.drops = [];
     this.build();
   }
   W(px, py, H = 0) { return px2w(px, py, H); }
@@ -63,11 +63,12 @@ export class Stage {
     if (d.arcs) d.arcs.forEach(a => this.addArc(a));
     if (d.ringBalls) { const rb = d.ringBalls, [cx, cz] = this.W(rb.c[0], rb.c[1]); for (const deg of rb.angles) { const a = deg * Math.PI / 180; this.addBall(cx + Math.cos(a) * rb.R, 0.5, cz + Math.sin(a) * rb.R, 'white'); } }
     if (d.arcsPx) { const [cx, cz] = this.W(d.arcsPx.c[0], d.arcsPx.c[1]); this.addArc([cx, cz, d.arcsPx.R, d.arcsPx.a0, d.arcsPx.a1, 2.4, 0.8, 'dwood']); }
-    if (d.crate) { const [x, z] = this.W(d.crate[0], d.crate[1], 0.6); this.addBox({ x, y: 0.7, z, sx: 4.4, sy: 1.4, sz: 3.0, ry: 0.35, mat: 'wood', dyn: false, ramp: true }); }
+    if (d.crate) { const [x, z] = this.W(d.crate[0], d.crate[1], 0.6); this.addBox({ x, y: 0.4, z, sx: 4.4, sy: 0.8, sz: 3.0, ry: 0.35, mat: 'wood', dyn: false, ramp: true }); }
     (d.bars || []).forEach(b => this.addBar(b));
     (d.balls || []).forEach(b => this.addBallPx(b[0], b[1], b[2] || 'white'));
-    if (d.player) this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark');
-    if (d.matrixAt) this.addBallPx(d.matrixAt[0], d.matrixAt[1], 'matrix');
+
+    if (d.player) { const it = this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark'); if (d.player[2] === 'matrix' && d.playerDrop) this.armDrop(it, { t: d.playerDrop }); }
+    if (d.matrixAt) { const it = this.addBallPx(d.matrixAt[0], d.matrixAt[1], 'matrix'); this.armDrop(it, { t: d.playerDrop || 2.0 }); }
     (d.cubes || []).forEach(c => this.addCube(c));
     (d.animals || []).forEach(a => this.addAnimal(a));
     if (d.cubeStyle === 'float') this.addCubeShadows();
@@ -187,10 +188,10 @@ export class Stage {
   }
   // ---------- generic bodies ----------
   addBox(o) {
-    const { x, y, z, sx, sy, sz, ry = 0, mat = 'white', dyn = false, dens = 1, pick = true, kind = 'box', fric = 0.5, rest = 0.3, groups } = o;
+    const { x, y, z, sx, sy, sz, ry = 0, mat = 'white', dyn = false, dens = 1, pick = true, kind = 'box', fric = 0.5, rest = 0.3, groups, rep } = o;
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     let material = mat === 'brick' ? null : this.mat(mat);
-    if (mat === 'stone') { material = material.clone(); material.map = material.map.clone(); material.map.needsUpdate = true; material.map.repeat.set(Math.max(1, sx / 2.2), Math.max(1, sy / 2.2)); }
+    if (mat === 'stone') { material = material.clone(); material.map = material.map.clone(); material.map.needsUpdate = true; material.map.repeat.set(rep ? rep[0] : Math.max(1, sx / 2.2), rep ? rep[1] : Math.max(1, sy / 2.2)); }
     if (mat === 'brick') {
       const side = new THREE.MeshLambertMaterial({ map: T.brickTexture().clone() }); side.map.needsUpdate = true; side.map.repeat.set(Math.max(1, sx / 1.6), Math.max(1, sy / 1.6));
       const top = new THREE.MeshLambertMaterial({ map: T.stoneTopTexture() }), sideE = new THREE.MeshLambertMaterial({ map: T.brickTexture() });
@@ -249,6 +250,12 @@ export class Stage {
       const [x0, z0, x1, z1, col, y = 0.03] = r;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); g.add(m);
     });
+  }
+  // the matrix ball is not on the board at the start: it arrives from the camera side (video: diameter ~190 px -> rest in 0.2 s)
+  armDrop(it, cfg) {
+    if (!this.physics || !it || !it.body) return;
+    const p = it.body.translation(); it.body.setEnabled(false); it.pick = false; it.mesh.visible = false;
+    this.drops.push(Object.assign({ it, fx: p.x, fy: p.y, fz: p.z, dur: 0.23, near: 0.55 }, cfg));
   }
   addBallPx(px, py, kind) {
     const bt = BALL_TYPES[kind] || BALL_TYPES.white; const [x, z] = this.W(px, py, bt.r);
@@ -339,12 +346,13 @@ export class Stage {
     this.tableTop = tb.H;
     // cream wall beside the slab, giant stone slab (right side) and the matrix ball standing on a low pillar
     const [px, pz] = this.W(d.pedestal[0], d.pedestal[1], 1.5);
-    this.addBox({ x: px, y: 1.5, z: pz, sx: 1.2, sy: 3.0, sz: 3.0, mat: 'beige', dyn: false });
-    const [sx2, sz2] = this.W(d.slab[0], d.slab[1], 3.0);
-    this.addBox({ x: sx2, y: 3.0, z: sz2, sx: 5.4, sy: 6, sz: 2.6, mat: 'stone', dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
+    const cw = d.creamWall || [1.2, 3.0, 3.0, 0];
+    this.addBox({ x: px, y: cw[1] / 2, z: pz, sx: cw[0], sy: cw[1], sz: cw[2], ry: cw[3] * Math.PI / 180, mat: 'beige', dyn: false });
+    const SL = d.slabSize || [5.4, 6, 2.6]; const [sx2, sz2] = this.W(d.slab[0], d.slab[1], SL[1] / 2);
+    this.addBox({ x: sx2, y: SL[1] / 2, z: sz2, sx: SL[0], sy: SL[1], sz: SL[2], ry: (d.slabYaw || 0) * Math.PI / 180, mat: 'stone', rep: d.slabRep, dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
     { const R = (d.dropIn && d.dropIn.r) || BALL_TYPES.matrix.r, [bx, bz] = this.W(d.pedestalBall[0], d.pedestalBall[1], R); const it = R === BALL_TYPES.matrix.r ? this.addBall(bx, R, bz, 'matrix') : this.addBallAt(bx, R, bz, 'matrix', R);
       // the matrix ball arrives from the camera side (video f211-f217: diameter 190 -> 76 px in 0.2 s) and then rests on the ground
-      if (d.dropIn && this.physics) { it.body.setEnabled(false); it.pick = false; it.mesh.visible = false; this.dropIn = Object.assign({ it, fx: bx, fy: R, fz: bz }, d.dropIn); } }
+      if (d.dropIn) this.armDrop(it, d.dropIn); }
   }
   addBallAt(x, y, z, kind, r) {
     const bt = Object.assign({}, BALL_TYPES[kind]); if (r) bt.r = r; const key = kind + '_' + r; BALL_TYPES[key] = bt;
@@ -378,8 +386,8 @@ export class Stage {
     if (!this.physics) return;
     this.time += dt;
     const spin = this.spinOn(this.time + (this.def.spinPhase || 0));
-    if (this.dropIn && !this.dropIn.done) {
-      const d = this.dropIn, m = d.it.mesh;
+    for (const d of this.drops) {
+      if (d.done) continue; const m = d.it.mesh;
       if (this.time >= d.t) {
         const k = Math.min(1, (this.time - d.t) / d.dur), e = (1 - k) * (1 - k), c = d.cam || [0.075, 53.883, 54.923], f = d.near * e;
         m.visible = true; m.position.set(d.fx + (c[0] - d.fx) * f, d.fy + (c[1] - d.fy) * f, d.fz + (c[2] - d.fz) * f);
@@ -415,7 +423,7 @@ export class Stage {
     this.checkHoles(); this.checkCubes();
     // mesh sync
     for (const it of this.items) {
-      if (this.dropIn && !this.dropIn.done && it === this.dropIn.it) continue;
+      if (it.pick === false && this.drops.some(d => !d.done && d.it === it)) continue;
       const t = it.body.translation(), r = it.body.rotation();
       it.mesh.position.set(t.x, t.y, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);
     }

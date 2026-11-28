@@ -21,9 +21,10 @@ export const STAGES = {
     midStone: [434.5, 462, 18.2, 3, 0.75], diagStone: [437, 496.8, 57.3, 3.18, 0.85], stoneH: 3.2,
     table: { top: [[395,256],[528,256],[531,355],[392,355]], H: 4.5 },
     tableBalls: [[431,276],[462,276],[492,276],[431,299],[462,299,'dark'],[493,299],[430,326],[463,326],[494,326]],
-    balls: [[436,368],[512,389],[551,391],[422,392],[473,413],[430,416],[453,434],[470,443],[468,491],[501,506],[434,509],[478,509],[456,514],[490,523],[474,532],[452,534],[493,390,'dark'],[449,496,'dark']],
+    balls: [[436,368],[512,389],[551,391],[422,392],[473,413],[430,416],[453,434],[470,443],[468,491],[501,506],[434,509],[478,509],[456,514],[490,523],[474,532],[452,534],[493,390,'dark'],[449,496,'dark'], [653,483,'big']],
+    pads: [[626,474]],
     pedestal: [598, 500], pedestalBall: [637, 357], dropIn: { t: 2.0, dur: 0.23, near: 0.55, r: 2.4 }, outerGround: true,
-    slab: [662, 612],
+    slab: [655.7, 601.6], slabSize: [6.16, 4.45, 10], slabYaw: 1.6, slabRep: [1.6, 2.4], creamWall: [1.2, 3.0, 4.5, 35],
     animals: [{ kind: 'cat', px: [500, 625], path: [[-4.5, 14.2], [3.5, 14.2], [3.5, 9], [-4.5, 9]], speed: 1.1 }],
     shotHint: [652, 484]
   },
@@ -32,7 +33,7 @@ export const STAGES = {
     balls: [...S4_RACK.map(p => [p[0], p[1]]), [422,383,'blue'], [455,383,'blue'], [491,383,'dark']],
     bars: [[308,636,3.9,23],[412,638,3.9,27],[492,640,3.9,27],[590,634,3.9,23]], spinPhase: 3.40,
     barStyle: 'cream',
-    player: [462, 330, 'matrix']
+    player: [462, 330, 'matrix'], playerDrop: 1.3
   },
   5: { // pinball board with wooden arch (video: clear 1200 / 1800 ticks)
     clear: 1200, time: 1800, holes: HOLES, floor: 'dark', pinball: true,
@@ -40,7 +41,7 @@ export const STAGES = {
     pegs: S5_PEGS,
     cubes: [[390,266,2],[467,386,3],[545,392,4],[346,397,5],[517,578,10],[368,580,7]],
     bars: [[423,327,3.55,0,'wood'],[354,306,4.6,26,'grey'],[501,305,3.7,0,'wood'],[561,307,4.2,29,'grey'],[506,497,2.2,0,'wood'],[271,570,2.4,0,'dark'],[386,540,2.4,0,'dark'],[306,641,4.0,22,'grey'],[391,641,4.4,22,'grey'],[484,643,4.6,24,'grey'],[568,644,4.0,24,'grey']], spinPhase: 1.85,
-    player: [635, 662, 'silver'], matrixAt: [600, 326],
+    player: [635, 662, 'silver'], matrixAt: [600, 326], playerDrop: 2.0,
     animals: [{ kind: 'trike', px: [430, 520], path: [[-4, 3], [-1, -2], [2, 3], [-2, 7]], speed: 1.0 },
               { kind: 'raptor', px: [455, 288], path: [[-2.5, -11.5], [3, -11.5]], speed: 1.4 }],
     counter: [449, 607]
@@ -48,7 +49,7 @@ export const STAGES = {
   9: { // floating number cubes, big white balls, three spinning paddles (clear 1300 / 1800)
     clear: 1300, time: 1800, holes: HOLES, floor: 'olive', extendNear: 2,
     cubes: [[312,262,10],[392,277,7],[539,256,10],[440,215,7],[590,325,7],[457,422,10],[317,489,10],[586,468,7]],
-    cubeStyle: 'float', player: [456, 300, 'matrix'],
+    cubeStyle: 'float', player: [456, 300, 'matrix'], playerDrop: 1.73,
     balls: [[414,366,'big'],[478,366,'big'],[404,425,'big'],[486,428,'big'],[443,381,'dark']],
     pads: [[445,320],[401,389],[523,393],[345,395],[555,425],[558,564],[350,593],[453,538],[569,427]],
     crate: [483, 495],
@@ -61,31 +62,31 @@ export const STAGES = {
 // ---- stages that are only seen as menu thumbnails in the video: reconstructed in the same spirit ----
 const rackRows = (cx, y0, rows, pitch = 29, dy = 17) => { const o = []; for (let r = 0; r < rows; r++) for (let k = 0; k <= r; k++) o.push([cx + (k - r / 2) * pitch, y0 + r * dy]); return o; };
 const scatter = (pts, kind) => pts.map(p => kind ? [p[0], p[1], kind] : [p[0], p[1]]);
-STAGES[2] = { player: [452, 330, 'matrix'], clear: 200, time: 900, holes: HOLES, floor: 'olive', env: 'L', designed: true,
+STAGES[2] = { player: [452, 330, 'matrix'], playerDrop: 1.5, clear: 200, time: 900, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // static layout read from the menu view: two spinning bars on top, white pads, one bar bottom right
   pads: [[371, 393], [537, 393], [371, 540]],
   bars: [[394, 306, 6.2, 17], [528, 307, 6.4, 20], [565, 596, 5.0, 10]],
   balls: [...scatter([[420,470],[455,470],[490,470],[438,490],[472,490],[420,510],[455,510],[490,510],[360,600],[540,640],[330,560],[580,500]]), [452, 420, 'dark']] };
-STAGES[3] = { player: [452, 330, 'matrix'], clear: 500, time: 1200, holes: HOLES, floor: 'olive', env: 'L', designed: true, cubeStyle: 'float',
+STAGES[3] = { player: [452, 330, 'matrix'], playerDrop: 1.5, clear: 500, time: 1200, holes: HOLES, floor: 'olive', env: 'L', designed: true, cubeStyle: 'float',
   // two floating cubes (only their dark shadows are visible in the menu), white pads, a low tan plank
   cubes: [[348, 376, 10], [463, 394, 5]],
   pads: [[422, 350], [490, 346], [543, 384]],
   blocks: [[442, 497, 3.2, 0.9, 0.35, 0, 'beige']],
   bars: [[562, 560, 4.4, 25]],
   balls: [...scatter([[430,395],[470,395],[450,420],[410,520],[490,520],[400,600],[500,610],[450,590],[360,500],[545,520]]), [452, 370, 'dark']] };
-STAGES[6] = { player: [452, 330, 'matrix'], clear: 300, time: 1200, holes: HOLES, floor: 'olive', env: 'L', designed: true,
+STAGES[6] = { player: [452, 330, 'matrix'], playerDrop: 1.5, clear: 300, time: 1200, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // measured from the menu view: four spinning planks on top, three flat white pads, four long bars at the bottom
   bars: [[346, 283, 4.2, 13, 'plank'], [408, 284, 4.4, 16, 'plank'], [482, 283, 4.6, 16, 'plank'], [552, 283, 4.6, 16, 'plank'],
          [316, 641, 5.9, 55], [412, 642, 5.9, 55], [510, 639, 5.9, 54], [600, 640, 5.9, 54]],
   blocks: [[362, 389, 3.9, 2.0, 0.24, 0, 'white'], [447, 389, 3.9, 2.0, 0.24, 0, 'white'], [530, 389, 3.9, 2.0, 0.24, 0, 'white']],
   balls: [...scatter(rackRows(452, 478, 6)), [452, 400, 'dark'], [422, 400, 'blue']] };
-STAGES[7] = { player: [452, 330, 'matrix'], clear: 1000, time: 1800, holes: HOLES, floor: 'olive', env: 'L', designed: true,
+STAGES[7] = { player: [452, 330, 'matrix'], playerDrop: 1.5, clear: 1000, time: 1800, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // giant dimpled white ball (r~2.9), long bars at the top and bottom, small pads and two thin sticks
   pads: [[348, 364], [439, 368], [391, 396]],
   bars: [[325, 310, 4.2, 21], [575, 310, 4.2, -21], [328, 628, 4.3, 22], [412, 642, 4.3, 21], [505, 640, 4.3, 3], [590, 630, 4.3, -20],
          [428, 420, 3.0, 90, 'stick'], [467, 415, 3.0, 90, 'stick']],
   balls: [[449, 472, 'giant'], [400, 376, 'dark'], ...scatter([[500,470],[520,500],[470,560],[400,560]]) ] };
-STAGES[8] = { player: [452, 330, 'matrix'], clear: 500, time: 1500, holes: HOLES, floor: 'olive', env: 'L', designed: true,
+STAGES[8] = { player: [452, 330, 'matrix'], playerDrop: 1.5, clear: 500, time: 1500, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // dark-green oval mat covering the upper part of the floor, light-green / teal pads at the near end, a long spinning bar and a thin rod
   ovals: [[0, -4.5, 8.9, 12.3, 0x2d6a14]],
   rects: [[-8.95, 7.9, -6.0, 16.75, 0x2e5b47], [-6.0, 7.9, 8.95, 16.75, 0x6f9a58]],

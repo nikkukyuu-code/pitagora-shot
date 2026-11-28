@@ -40,7 +40,7 @@ export function darkWoodTexture() {
 }
 export function stoneTexture(onload) {
   if (cache.stone) return cache.stone;
-  const t = new THREE.TextureLoader().load('assets/stone.jpg', () => onload && onload());
+  const t = new THREE.TextureLoader().load('assets/stone.jpg?v=2', () => onload && onload());
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return cache.stone = t;
 }
