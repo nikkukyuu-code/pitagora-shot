@@ -311,7 +311,8 @@ function fillResult() {
   $('rscore').textContent = myEntry.score; $('rrank').textContent = t('rankN', { n: myRank }); $('rclear').textContent = myEntry.cleared ? t('cleared') : '';
   $('rlist').firstChild.textContent = t('recent');
   const box = $('rlist').querySelector('.rrows'); box.innerHTML = '';
-  rows.slice(0, 60).forEach(r => { const d = document.createElement('div'); d.className = 'rr' + (r.id === myEntry.id ? ' me' : ''); d.innerHTML = `<span></span><span></span><span></span>`; d.children[0].textContent = r.rank; d.children[1].textContent = r.score; d.children[2].textContent = r.name; box.appendChild(d); if (r.id === myEntry.id) setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 50); });
+  const shown = rows.slice(0, 60); if (!shown.some(r => r.id === myEntry.id)) shown.splice(59, 1, rows.find(r => r.id === myEntry.id)); // own row always listed
+  shown.forEach(r => { const d = document.createElement('div'); d.className = 'rr' + (r.id === myEntry.id ? ' me' : ''); d.innerHTML = `<span></span><span></span><span></span>`; d.children[0].textContent = r.rank; d.children[1].textContent = r.score; d.children[2].textContent = r.name; box.appendChild(d); if (r.id === myEntry.id) setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 50); });
   $('nameIn').value = myEntry.name;
 }
 function hideResult() { $('result').classList.remove('show'); $('labels').style.visibility = ''; myEntry = null; }

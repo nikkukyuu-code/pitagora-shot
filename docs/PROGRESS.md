@@ -62,3 +62,4 @@ Backup of round-1 build: /workspace/pitagora/backup_v1 (made now)
 - Item 2: stage 5 cubes are flat unlit tiles (`cubeFlat`), strip = scripted deco scene (corridor, grass, right wall, kinematic big triceratops, no text). Dino is approximate (shape/pose only roughly like the video).
 - Item 3: stage 4 matrix ball now drops to the video position (452,404 centre px, lifted 0.5 u so it falls and lands physically). Measured: no overlap with blue balls (world z gap 3.3 u, the screen overlap is only perspective of the ball height), one 0.4 u bounce, settles; blue/dark balls unmoved (tests/s4drop.mjs).
 - Item 4: stage 1 slab: per-face stone tile (horizontal courses on the big face, vertical stones on sides), bigger stones, yaw 9 deg, x 660.
+- 08:30 fix: result list always includes the player's own row (list capped at 60; with a >60-row ranking the own row fell off, found by QA stage 9). Local QA 104/104, play 97/97, mikire 952/0. Republished.
