@@ -138,6 +138,9 @@ export class Stage {
       this.world.createCollider(tm.setFriction(0.6).setRestitution(0.3), this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
       const pb = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -FLOOR_DEPTH - 0.5, (zf + zn) / 2));
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hw, 0.5, (zn - zf) / 2).setFriction(0.8).setRestitution(0.1), pb);
+      if (d.outerGround) { // the board sits in a larger meadow: solid ground beside the board (video f246: the matrix ball rests there)
+        for (const sx of [-1, 1]) this.world.createCollider(RAPIER.ColliderDesc.cuboid(10, 0.5, (zn - zf) / 2 + 10).setTranslation(sx * (hw + 10), -0.5, (zf + zn) / 2).setFriction(0.6).setRestitution(0.3));
+      }
     }
   }
   holePit(h) {
@@ -333,7 +336,9 @@ export class Stage {
     this.addBox({ x: px, y: 1.5, z: pz, sx: 1.2, sy: 3.0, sz: 3.0, mat: 'beige', dyn: false });
     const [sx2, sz2] = this.W(d.slab[0], d.slab[1], 3.0);
     this.addBox({ x: sx2, y: 3.0, z: sz2, sx: 5.4, sy: 6, sz: 2.6, mat: 'stone', dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
-    { const [bx, bz] = this.W(d.pedestalBall[0], d.pedestalBall[1], 0); this.addBall(bx, BALL_TYPES.matrix.r, bz, 'matrix'); }
+    { const R = (d.dropIn && d.dropIn.r) || BALL_TYPES.matrix.r, [bx, bz] = this.W(d.pedestalBall[0], d.pedestalBall[1], R); const it = R === BALL_TYPES.matrix.r ? this.addBall(bx, R, bz, 'matrix') : this.addBallAt(bx, R, bz, 'matrix', R);
+      // the matrix ball arrives from the camera side (video f211-f217: diameter 190 -> 76 px in 0.2 s) and then rests on the ground
+      if (d.dropIn && this.physics) { it.body.setEnabled(false); it.pick = false; it.mesh.visible = false; this.dropIn = Object.assign({ it, fx: bx, fy: R, fz: bz }, d.dropIn); } }
   }
   addBallAt(x, y, z, kind, r) {
     const bt = Object.assign({}, BALL_TYPES[kind]); if (r) bt.r = r; const key = kind + '_' + r; BALL_TYPES[key] = bt;
@@ -367,6 +372,14 @@ export class Stage {
     if (!this.physics) return;
     this.time += dt;
     const spin = this.spinOn(this.time + (this.def.spinPhase || 0));
+    if (this.dropIn && !this.dropIn.done) {
+      const d = this.dropIn, m = d.it.mesh;
+      if (this.time >= d.t) {
+        const k = Math.min(1, (this.time - d.t) / d.dur), e = (1 - k) * (1 - k), c = d.cam || [0.075, 53.883, 54.923], f = d.near * e;
+        m.visible = true; m.position.set(d.fx + (c[0] - d.fx) * f, d.fy + (c[1] - d.fy) * f, d.fz + (c[2] - d.fz) * f);
+        if (k >= 1) { d.done = true; d.it.body.setEnabled(true); d.it.pick = true; }
+      }
+    }
     this.movers.forEach(m => {
       if (spin) m.ang += SPIN_OMEGA * dt * (m.dir || 1);
       m.body.setNextKinematicRotation({ x: 0, y: Math.sin(m.ang / 2), z: 0, w: Math.cos(m.ang / 2) });
@@ -393,6 +406,7 @@ export class Stage {
     this.checkHoles(); this.checkCubes();
     // mesh sync
     for (const it of this.items) {
+      if (this.dropIn && !this.dropIn.done && it === this.dropIn.it) continue;
       const t = it.body.translation(), r = it.body.rotation();
       it.mesh.position.set(t.x, t.y, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);
     }

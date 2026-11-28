@@ -18,3 +18,24 @@ Frame numbers are 1-based frame indexes of the 30 fps video (t = frame/30 s).
 | 12 | Best per hole = max over finished rounds; total high score = Σ best. | f60, f2230 (3940 unchanged) | `store.best` (localStorage) |
 | 13 | Clear = score ≥ clear value (883 < 1300 shows no clear message in the video). A success message is not visible in the video → inferred "クリア！" display. | f7100 | `rclear` |
 | 14 | Spinning paddles (stages 4, 5, 9): kinematic bars, ≈1 rev/s, 2.5 s on / 2.5 s off. | per-frame angle tracking | `world.js` movers |
+
+## Physics items (measured / fitted values, Round 3)
+
+Engine: Rapier 3D, fixed step 1/60 s (the original ticked at 20 Hz, i.e. 0.05 s: frames repeat in groups of 1-2 at 30 fps; a 20 Hz step with the same parameters made the blue-ball path error worse, 1.4 → 2.7 units, so 60 Hz is kept). `Stage.substeps` (default 1) allows sub-stepping; solver iterations 4/default/30, CCD on/off, and sub-steps 1/3 did not change the rack break noticeably.
+
+| # | Quantity | Value | Evidence | Where |
+|---|----------|-------|----------|-------|
+| P1 | World scale | floor 17.9 × 33.5 units, 1 unit ≈ 17–25 px depending on depth; camera F=1300, pitch 40.68°, height 53.88, z 54.92 | hole-ICP pose tracking, ground-plane rectification | `cam`, `stages.js` px→world `W()` |
+| P2 | Gravity | 40 u/s² | fall of balls from cubes/launch arcs | `GRAVITY` |
+| P3 | Launch | one shot, speed ∝ pull, max 32 u/s, a launched ball starts **rolling** (spin = v/r) | blue-ball shot f3478 (stage 4): v≈32 u/s at −9° | `MAX_LAUNCH`, `release()` |
+| P4 | Rolling resistance | constant deceleration 2.6 u/s² (linear roll-out, not exponential) + air drag ld 0.05 | roll-out of the blue ball / white balls (linear speed decay) | `ROLL_RES`, `ld` |
+| P5 | Ball radii (units) | white/blue/dark 0.5, table 0.72, silver 0.85, big 1.0, matrix 1.75, giant 2.9; stage-1 giant matrix ball 2.4 (diameter 92 px at depth ≈ 78) | pixel size at known depth | `BALL_TYPES` |
+| P6 | Masses | white 1.0, **blue 4.0 (density)**, dark 2.6, silver 2.0 | the stage-4 rack break only reproduces (unmoved 18/11/9/9 balls at f3492/3500/3520/3540 vs video 18/12/10/2) when the shot ball is ≈4× denser than the rack balls | `BALL_TYPES.blue.dens` |
+| P7 | Restitution | white 0.55, blue 0.60, dark 0.40, big 0.5, matrix 0.45; **rack balls of stage 4: 0.9** (`ballRest`) | rack-break spread (sx 55–57 px vs 58–72 in the video) | `BALL_TYPES`, `def.ballRest` |
+| P8 | Friction | 0.5 balls, 0.6 floor | roll-out + spin transfer | `BALL_TYPES` |
+| P9 | Floor | one triangle-mesh collider incl. real pit walls (6 units deep), `FIX_INTERNAL_EDGES`; stage 1 has solid meadow strips beside the board (`outerGround`) | ghost bumps at box seams (vy spike +10 at 30 u/s) disappeared | `buildFloor` |
+| P10 | Pits | 4 kinds 1/3/10/15, 2.0 × 2.0 units; balls with r ≤ ~0.9 can fall in | video | `HOLE_SIZE` |
+| P11 | Spinners | kinematic, ω ≈ 6.3 rad/s, 2.5 s on / 2.5 s off, rest pose repeats every cycle (2.507 turns per on-phase), per-stage phase | per-frame angle tracking (stages 4/5/9) | `SPIN_*`, `def.spinPhase` |
+| P12 | Number cubes | axis-aligned (yaw 0) in stages 5 and 9; static; text bold upright | f2420 (stage 5), f4200–4600 (stage 9): the apparent slant is perspective only | `addCube` |
+| P13 | Stage 1 matrix ball | arrives from the camera side 3.47 s after the zoom-in starts (video f211–f217, diameter 190 → 76 px in 0.2 s), then rests on the meadow right of the stone ring; the player's first pull (f262–f276) throws it to the right, off the board | frames f205–f280 | `def.dropIn` |
+| P14 | Pegs (stage 5) | 36 short capsules lying flat on the board, R = 0.25, measured yaw | f2420 | `S5_PEGS` |
