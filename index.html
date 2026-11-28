@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ピタゴラショット</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#000064;color:#fff;font-family:"Hiragino Sans","Noto Sans JP","Noto Sans",Meiryo,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:12px 14px 40px;display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.langwrap{display:inline-flex;align-items:center;gap:4px;background:linear-gradient(#ffe36b,#ffb300);border:2px solid #fff;border-radius:999px;padding:2px 8px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.langwrap select{background:transparent;border:0;font-size:16px;font-weight:700;color:#3a2400;outline:none}
+h1{margin:0;font-size:clamp(22px,6vw,34px)}
+.card{background:#0b1d5e;border:2px solid #3b5bd0;border-radius:10px;padding:12px 14px;line-height:1.55;font-size:15px}
+.play{display:block;text-align:center;background:#1c7a2a;color:#fff;border:2px solid #fff;border-radius:10px;padding:14px;font-size:20px;font-weight:800;text-decoration:none}
+.holes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.holes b{background:rgba(255,255,255,.18);border:1px solid #fff;padding:2px 12px;font-size:20px}
+pre{margin:0;font-size:12.5px;line-height:1.4;white-space:pre-wrap;word-break:break-all;color:#cfe0ff}
+#ver{text-align:center;font-size:11px;color:#cdd;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><label class="langwrap">🌐<select id="lang" aria-label="language"></select></label><h1 id="title"></h1></div>
+  <div class="card" id="howto"></div>
+  <div class="card"><div class="holes"><b>1</b><b>3</b><b>10</b><b>15</b></div></div>
+  <a class="play" id="play" href="game/"></a>
+  <div class="card"><pre>pitagora-shot/
+├─ index.html         (this page)
+└─ game/              (playable build)
+   ├─ index.html
+   ├─ style.css
+   ├─ js/             main.js world.js stages.js i18n.js ranking.js …
+   ├─ assets/         textures cropped from the original video
+   └─ vendor/         three.js + Rapier (3D physics)</pre></div>
+  <div id="ver"></div>
+</main>
+<script type="module">
+import { LANGS, t, setLang, getLang, detectLang } from './game/js/i18n.js';
+import { VERSION } from './game/js/version.js';
+const sel = document.getElementById('lang');
+LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; sel.appendChild(o); });
+function paint() { document.title = t('title'); document.getElementById('title').textContent = t('title'); document.getElementById('howto').textContent = t('howto'); document.getElementById('play').textContent = '▶ ' + t('play'); document.getElementById('ver').textContent = t('version') + ' ' + VERSION; sel.value = getLang(); }
+sel.addEventListener('change', () => { setLang(sel.value); paint(); });
+setLang(detectLang()); paint();
+</script>
+</body>
+</html>
