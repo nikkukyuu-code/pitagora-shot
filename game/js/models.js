@@ -42,10 +42,32 @@ export function makeAnimal(kind) {
     hw = 1.0; hl = 1.9; hh = 1.0;
   }
   g.scale.setScalar(0.8); hw *= 0.8; hl *= 0.8; hh *= 0.8;
-  g.userData = { legs, hw, hl, hh };
+  g.userData = { legs, hw, hl, hh, kindName: kind };
   return g;
 }
 export function walkCycle(g, t, moving) {
   const legs = g.userData.legs;
   legs.forEach((l, i) => { const ph = (i % 2 ? Math.PI : 0) + (i > 1 ? 0.8 : 0); l.rotation.x = moving ? Math.sin(t * 7 + ph) * 0.45 : 0; });
+}
+// large black ceratopsian shown only in the stage-5 top strip (video f2322-f2650: it stands still, seen from behind-right). Faces -z.
+export function makeBigTrike() {
+  const g = new THREE.Group();
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#1b1c1f'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 16; i++) { x.fillStyle = `rgba(95,98,104,${0.10 + (i % 3) * 0.05})`; x.fillRect(i * 8 + 1, 0, 3, 128); }
+  for (let i = 0; i < 60; i++) { x.fillStyle = 'rgba(120,125,132,0.10)'; x.fillRect((i * 37) % 128, (i * 53) % 128, 6, 2); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
+  const skin = new THREE.MeshLambertMaterial({ map: tex, color: 0xd0d0d0 }), horn = M(0xe6e0cf), dark = M(0x101114);
+  g.add(sph(1, skin, 0, 1.55, 0.3, 1.05, 1.0, 2.1, 22));
+  g.add(sph(0.8, skin, 0, 1.75, -1.5, 0.95, 0.95, 1.0, 18));
+  g.add(sph(0.78, skin, 0, 1.95, -2.35, 0.8, 0.75, 1.0, 18));
+  const frill = sph(1, skin, 0, 2.45, -1.95, 1.25, 1.05, 0.16, 20); frill.rotation.x = -0.55; g.add(frill);
+  for (const sx of [-0.55, 0.55]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.13, 1.3, 10), horn); h.position.set(sx, 2.35, -3.25); h.rotation.x = -1.2; g.add(h); }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 10), horn); nose.position.set(0, 1.95, -3.2); nose.rotation.x = -1.5; g.add(nose);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.8, 14), skin); tail.rotation.x = Math.PI / 2; tail.position.set(0, 1.0, 3.9); tail.rotation.x = Math.PI / 2 + 0.12; g.add(tail);
+  for (const [lx, lz] of [[-0.85, -0.9], [0.85, -0.9], [-0.85, 1.7], [0.85, 1.7]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 1.45, 10), skin); leg.position.set(lx, 0.72, lz); g.add(leg);
+    g.add(sph(0.42, dark, lx, 0.1, lz - 0.1, 1, 0.45, 1.4, 10));
+  }
+  return g;
 }

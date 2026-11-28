@@ -24,7 +24,7 @@ export const STAGES = {
     balls: [[436,368],[512,389],[551,391],[422,392],[473,413],[430,416],[453,434],[470,443],[468,491],[501,506],[434,509],[478,509],[456,514],[490,523],[474,532],[452,534],[493,390,'dark'],[449,496,'dark'], [653,483,'big']],
     pads: [[626,474]],
     pedestal: [598, 500], pedestalBall: [637, 357], dropIn: { t: 2.0, dur: 0.23, near: 0.55, r: 2.4 }, outerGround: true,
-    slab: [655.7, 601.6], slabSize: [6.16, 4.45, 10], slabYaw: 1.6, slabRep: [1.6, 2.4], creamWall: [1.2, 3.0, 4.5, 35],
+    slab: [660, 603], slabSize: [6.16, 4.45, 10], slabYaw: 9, slabRep: [1.6, 2.4], slabTex: 0, creamWall: [1.2, 3.0, 4.5, 35],
     animals: [{ kind: 'cat', px: [500, 625], path: [[-4.5, 14.2], [3.5, 14.2], [3.5, 9], [-4.5, 9]], speed: 1.1 }],
     shotHint: [652, 484]
   },
@@ -33,12 +33,13 @@ export const STAGES = {
     balls: [...S4_RACK.map(p => [p[0], p[1]]), [422,383,'blue'], [455,383,'blue'], [491,383,'dark']],
     bars: [[308,636,3.9,23],[412,638,3.9,27],[492,640,3.9,27],[590,634,3.9,23]], spinPhase: 3.40,
     barStyle: 'cream',
-    player: [462, 330, 'matrix'], playerDrop: 1.3
+    player: [452, 404, 'matrix'], playerDrop: 1.3, playerLift: 0.5
   },
   5: { // pinball board with wooden arch (video: clear 1200 / 1800 ticks)
     clear: 1200, time: 1800, holes: HOLES, floor: 'dark', pinball: true,
     arch: [[640.5,683.0],[624.5,600.0],[626.0,489.0],[644.0,368.0],[627.5,312.0],[599.0,262.0],[561.0,229.5],[506.0,193.5],[400.0,204.0],[357.0,240.0],[315.0,275.0],[301.0,301.0],[295.0,359.0],[292.5,384.0]], archHalf: 1.2, archH: 1.2, archDy: 8,
     pegs: S5_PEGS,
+    cubeSize: 2.0, cubeFlat: 1.0, stripDeco: true,
     cubes: [[390,266,2],[467,386,3],[545,392,4],[346,397,5],[517,578,10],[368,580,7]],
     bars: [[423,327,3.55,0,'wood'],[354,306,4.6,26,'grey'],[501,305,3.7,0,'wood'],[561,307,4.2,29,'grey'],[506,497,2.2,0,'wood'],[271,570,2.4,0,'dark'],[386,540,2.4,0,'dark'],[306,641,4.0,22,'grey'],[391,641,4.4,22,'grey'],[484,643,4.6,24,'grey'],[568,644,4.0,24,'grey']], spinPhase: 1.85,
     player: [635, 662, 'silver'], matrixAt: [600, 326], playerDrop: 2.0,

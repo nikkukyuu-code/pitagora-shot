@@ -5,6 +5,8 @@ import * as C from './camera.js';
 import { LANGS, t, setLang, getLang, detectLang } from './i18n.js';
 import * as R from './ranking.js';
 import { VERSION } from './version.js';
+import { makeBigTrike } from './models.js';
+import * as T from './textures.js';
 
 const $ = id => document.getElementById(id);
 const ENV = { 1: 'L', 4: 'L', 7: 'L', 2: 'M', 5: 'M', 8: 'M', 3: 'R', 6: 'R', 9: 'R' };
@@ -51,12 +53,29 @@ function layout() {
   stripCam.updateProjectionMatrix();
   placeMenu(); placeLabels();
 }
+// stage 5: the top strip is a scripted picture (video f2322-f2650): olive corridor between hedges and a large black dinosaur, static
+const decoScene = new THREE.Scene(), decoCam = new THREE.PerspectiveCamera(50, 6, 0.1, 500); let decoBuilt = false;
+const dpx = (u, v, D) => [(u - 450) / STRIP_F * D, -(v - 72) / STRIP_F * D];
+function poly(pts, D, mat) { const sh = new THREE.Shape(); pts.forEach(([u, v], i) => { const [x, y] = dpx(u, v, D); i ? sh.lineTo(x, y) : sh.moveTo(x, y); }); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat); m.position.z = -D; return m; }
+function buildDeco() {
+  decoBuilt = true;
+  decoScene.add(new THREE.AmbientLight(0xffffff, 1.4)); const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(-6, 10, 8); decoScene.add(l);
+  const gt = new THREE.TextureLoader().load('assets/darkgrass.jpg'); gt.colorSpace = THREE.SRGBColorSpace; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(10, 2);
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(900, 90), new THREE.MeshBasicMaterial({ map: gt, color: 0xffffff })); bg.position.z = -60; decoScene.add(bg);
+  const wallR = poly([[505, 0], [1400, 0], [1400, 144], [840, 144], [500, 60]], 40, new THREE.MeshBasicMaterial({ color: 0x0f4318 })); decoScene.add(wallR);
+  decoScene.add(poly([[-600, 150], [-600, 144], [110, 144], [470, 56], [500, 60], [840, 144], [840, 150]], 30, new THREE.MeshBasicMaterial({ color: 0x6c9238 })));
+  const tan = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.25), new THREE.MeshBasicMaterial({ color: 0xcdbb88 })); const [tx, ty] = dpx(490, 54, 29); tan.position.set(tx, ty, -29); decoScene.add(tan);
+  const pit = new THREE.Mesh(new THREE.CircleGeometry(0.25, 14), new THREE.MeshBasicMaterial({ color: 0x3b2a18 })); const [px2, py2] = dpx(518, 80, 29.5); pit.position.set(px2, py2, -29.5); pit.scale.set(1.2, 0.5, 1); decoScene.add(pit);
+  const d = makeBigTrike(); const D = 13, [dx, dy] = dpx(300, 114, D); d.position.set(dx, dy, -D); d.rotation.set(0.1, -0.35, 0, 'YXZ'); d.scale.setScalar(2.3); decoScene.add(d);
+}
 function render() {
   const pr = renderer.getPixelRatio();
   renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, Math.max(0, H - stripH));
   renderer.clear(); renderer.render(scene, cam);
   renderer.setViewport(0, H - stripH, W, stripH); renderer.setScissor(0, H - stripH, W, stripH);
-  renderer.clearDepth(); renderer.render(scene, stripCam);
+  renderer.clearDepth();
+  if (stage && stage.def.stripDeco && (mode === 'play' || mode === 'result')) { if (!decoBuilt) buildDeco(); decoCam.aspect = stripCam.aspect; decoCam.fov = stripCam.fov; decoCam.updateProjectionMatrix(); renderer.render(decoScene, decoCam); }
+  else renderer.render(scene, stripCam);
 }
 
 // ---------- state ----------
@@ -279,7 +298,7 @@ async function roundOver() {
   store.last = { score: sc, left: st.timeLeft() }; if (sc > bestOf(id)) store.best[id] = sc; store.save();
   const entry = { id: R.newId(), name: store.name, score: sc, cleared, hole: id, list: [], online: false };
   myEntry = entry; // shown immediately; the online list is merged in when it arrives
-  fillResult(); $('result').classList.add('show'); hudRefresh();
+  fillResult(); $('result').classList.add('show'); $('labels').style.visibility = 'hidden'; hudRefresh();
   const j = await R.fetchList(id);
   entry.list = j.entries.slice(); entry.online = j.online;
   if (stage === st && myEntry === entry) fillResult(); // (reset / home may have been pressed meanwhile; the score is still sent)
@@ -295,7 +314,7 @@ function fillResult() {
   rows.slice(0, 60).forEach(r => { const d = document.createElement('div'); d.className = 'rr' + (r.id === myEntry.id ? ' me' : ''); d.innerHTML = `<span></span><span></span><span></span>`; d.children[0].textContent = r.rank; d.children[1].textContent = r.score; d.children[2].textContent = r.name; box.appendChild(d); if (r.id === myEntry.id) setTimeout(() => d.scrollIntoView({ block: 'nearest' }), 50); });
   $('nameIn').value = myEntry.name;
 }
-function hideResult() { $('result').classList.remove('show'); myEntry = null; }
+function hideResult() { $('result').classList.remove('show'); $('labels').style.visibility = ''; myEntry = null; }
 $('nameForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!myEntry) return; const nm = ($('nameIn').value.trim() || 'Player').slice(0, 14); store.name = nm; store.save(); myEntry.name = nm;
   await R.submit(myEntry.hole, myEntry); fillResult();

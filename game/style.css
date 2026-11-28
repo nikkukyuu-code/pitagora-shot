@@ -1,6 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#000064;font-family:"Hiragino Sans","Noto Sans JP","Noto Sans","Meiryo","Segoe UI",system-ui,sans-serif;color:#fff;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
-#app{position:fixed;inset:0;--s:1;--d:1;--u:calc(var(--s)*1px);--v:calc(var(--d)*1px)}
+#app{position:fixed;inset:0;--s:1;--d:1;--u:calc(var(--s)*1px);--v:calc(var(--d)*1px);--rs:max(0px,calc(145*var(--u) + max(40px,46*var(--v)) + 4px - 198*var(--u)))}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #frame{position:absolute;left:50%;top:0;width:calc(900*var(--u));height:calc(720*var(--u));margin-left:calc(-450*var(--u));pointer-events:none}
 #frame>*{pointer-events:none}
@@ -34,19 +34,19 @@ button,select,input{font-family:inherit}
 @keyframes pop{0%{opacity:0;margin-top:0}15%{opacity:1}100%{opacity:0;margin-top:calc(-60*var(--u))}}
 #result{position:absolute;inset:0;transform:translateY(-110%);transition:transform .9s cubic-bezier(.2,.8,.2,1);visibility:hidden}
 #result.show{transform:none;visibility:visible}
-#rlist{position:absolute;left:calc(236*var(--u));top:calc(98*var(--u));width:calc(176*var(--u));height:calc(590*var(--u));background:rgba(0,12,0,.72);border:1px solid #cfd8cf;font-size:max(9px,calc(13.6*var(--u)));line-height:1.3;pointer-events:auto;overflow:hidden;display:flex;flex-direction:column}
+#rlist{position:absolute;left:calc(236*var(--u));top:calc(198*var(--u) + var(--rs));width:calc(176*var(--u));height:calc(490*var(--u) - var(--rs) - 12px);background:rgba(0,12,0,.72);border:1px solid #cfd8cf;font-size:max(9px,calc(13.6*var(--u)));line-height:1.3;pointer-events:auto;overflow:hidden;display:flex;flex-direction:column}
 #rlist .rhead{padding:2px 6px;font-size:max(9px,calc(15*var(--u)))}
 #rlist .rrows{overflow-y:auto;flex:1;padding:0 4px 4px 6px;touch-action:pan-y}
 .rr{display:grid;grid-template-columns:22% 28% 50%;white-space:nowrap;overflow:hidden}
 .rr.me{color:#ff2a2a}
-#rbig{position:absolute;left:calc(418*var(--u));top:calc(190*var(--u));width:calc(244*var(--u));height:calc(226*var(--u));overflow:hidden;border:1px solid #d8d8d8;background:rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ff1c1c;text-align:center}
+#rbig{position:absolute;left:calc(418*var(--u));top:calc(200*var(--u) + var(--rs));width:calc(244*var(--u));height:calc(216*var(--u));overflow:hidden;border:1px solid #d8d8d8;background:rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ff1c1c;text-align:center}
 #rscore,#rrank,#rclear{flex:none}
 #rscore{font-size:max(22px,calc(60*var(--u)));line-height:1.35}
 #rrank{font-size:max(16px,calc(40*var(--u)));line-height:1.35;max-width:100%;overflow-wrap:anywhere}
 #rclear{font-size:max(12px,calc(20*var(--u)));color:#46f0d6;font-weight:800;line-height:1.3;min-height:1.3em}
-#btnRetry{left:calc(420*var(--u));top:calc(422*var(--u));width:calc(98*var(--u));height:calc(46*var(--u))}
-#btnToMenu{left:calc(563*var(--u));top:calc(422*var(--u));width:calc(98*var(--u));height:calc(46*var(--u))}
-#nameForm{position:absolute;left:calc(420*var(--u));top:calc(476*var(--u));width:calc(242*var(--u));height:max(30px,calc(40*var(--u)));display:flex;gap:4px;pointer-events:auto}
+#btnRetry{left:calc(420*var(--u));top:calc(422*var(--u) + var(--rs));width:calc(98*var(--u));height:calc(46*var(--u))}
+#btnToMenu{left:calc(563*var(--u));top:calc(422*var(--u) + var(--rs));width:calc(98*var(--u));height:calc(46*var(--u))}
+#nameForm{position:absolute;left:calc(420*var(--u));top:calc(476*var(--u) + var(--rs));width:calc(242*var(--u));height:max(30px,calc(40*var(--u)));display:flex;gap:4px;pointer-events:auto}
 #nameIn{flex:1;min-width:0;background:rgba(0,0,0,.65);border:2px solid #ddd;color:#fff;font-size:max(12px,calc(19*var(--u)));padding:0 6px;border-radius:4px;user-select:text;-webkit-user-select:text;touch-action:auto}
 #nameSave{position:static;width:max(54px,calc(88*var(--u)));height:100%;flex:none}
 #howto{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(100vw,calc(470*var(--u)));padding:4px 10px calc(22px + env(safe-area-inset-bottom));font-size:max(11px,calc(15*var(--u)));line-height:1.35;text-align:center;color:#e6f0ff;background:linear-gradient(transparent,rgba(0,0,40,.85) 25%);display:none;pointer-events:none}

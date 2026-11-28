@@ -67,7 +67,7 @@ export class Stage {
     (d.bars || []).forEach(b => this.addBar(b));
     (d.balls || []).forEach(b => this.addBallPx(b[0], b[1], b[2] || 'white'));
 
-    if (d.player) { const it = this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark'); if (d.player[2] === 'matrix' && d.playerDrop) this.armDrop(it, { t: d.playerDrop }); }
+    if (d.player) { const it = this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark'); if (d.player[2] === 'matrix' && d.playerDrop) this.armDrop(it, { t: d.playerDrop, lift: d.playerLift || 0 }); }
     if (d.matrixAt) { const it = this.addBallPx(d.matrixAt[0], d.matrixAt[1], 'matrix'); this.armDrop(it, { t: d.playerDrop || 2.0 }); }
     (d.cubes || []).forEach(c => this.addCube(c));
     (d.animals || []).forEach(a => this.addAnimal(a));
@@ -192,6 +192,10 @@ export class Stage {
     const geo = new THREE.BoxGeometry(sx, sy, sz);
     let material = mat === 'brick' ? null : this.mat(mat);
     if (mat === 'stone') { material = material.clone(); material.map = material.map.clone(); material.map.needsUpdate = true; material.map.repeat.set(rep ? rep[0] : Math.max(1, sx / 2.2), rep ? rep[1] : Math.max(1, sy / 2.2)); }
+    if (mat === 'stone' && o.faceTex !== undefined) { // giant slab: each face gets its own tile repeat/rotation (video: vertical stones on the side, horizontal courses on top)
+      const mk = (w, h, rot) => { const m = this.mat('stone').clone(); m.map = m.map.clone(); m.map.needsUpdate = true; m.map.center.set(0.5, 0.5); m.map.rotation = rot; const q = Math.abs(rot) > 1; m.map.repeat.set(Math.max(0.5, (q ? h : w) / 8.5), Math.max(0.5, (q ? w : h) / 4.3)); return m; };
+      const r = o.faceTex; material = [mk(sz, sy, r), mk(sz, sy, r), mk(sx, sz, r + Math.PI / 2), mk(sx, sz, r + Math.PI / 2), mk(sx, sy, r + Math.PI / 2), mk(sx, sy, r + Math.PI / 2)];
+    }
     if (mat === 'brick') {
       const side = new THREE.MeshLambertMaterial({ map: T.brickTexture().clone() }); side.map.needsUpdate = true; side.map.repeat.set(Math.max(1, sx / 1.6), Math.max(1, sy / 1.6));
       const top = new THREE.MeshLambertMaterial({ map: T.stoneTopTexture() }), sideE = new THREE.MeshLambertMaterial({ map: T.brickTexture() });
@@ -255,7 +259,7 @@ export class Stage {
   armDrop(it, cfg) {
     if (!this.physics || !it || !it.body) return;
     const p = it.body.translation(); it.body.setEnabled(false); it.pick = false; it.mesh.visible = false;
-    this.drops.push(Object.assign({ it, fx: p.x, fy: p.y, fz: p.z, dur: 0.23, near: 0.55 }, cfg));
+    this.drops.push(Object.assign({ it, fx: p.x, fy: p.y + (cfg.lift || 0), fz: p.z, dur: 0.23, near: 0.55 }, cfg));
   }
   addBallPx(px, py, kind) {
     const bt = BALL_TYPES[kind] || BALL_TYPES.white; const [x, z] = this.W(px, py, bt.r);
@@ -276,15 +280,15 @@ export class Stage {
   }
   addCube(c) {
     const [px, py, n] = c, float = this.def.cubeStyle === 'float';
-    const size = float ? 3.0 : 1.4, H = float ? 3.7 : size / 2;
+    const size = float ? 3.0 : (this.def.cubeSize || 1.75), SYc = (!float && this.def.cubeFlat) ? this.def.cubeFlat : size, H = float ? 3.7 : SYc / 2;
     const [x, z] = this.W(px, py, H);
-    const mats = [0, 1, 2, 3, 4, 5].map(() => new THREE.MeshLambertMaterial({ map: T.numberTexture(n, false), emissive: 0x555555 }));
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mats); mesh.position.set(x, H, z); this.group.add(mesh);
+    const mats = [0, 1, 2, 3, 4, 5].map(i => (!float && i === 2) ? new THREE.MeshBasicMaterial({ map: T.numberTexture(n, false) }) : new THREE.MeshLambertMaterial({ map: T.numberTexture(n, false), emissive: 0x555555 }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, SYc, size), mats); mesh.position.set(x, H, z); this.group.add(mesh);
     if (!this.physics) return;
     const bd = float ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.5).setAngularDamping(0.8).setCcdEnabled(true);
     const body = this.world.createRigidBody(bd.setTranslation(x, H, z));
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, size / 2, size / 2).setDensity(1.4).setFriction(0.5).setRestitution(0.4), body);
-    const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, size, size], mats, half: size / 2 };
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, SYc / 2, size / 2).setDensity(1.4).setFriction(0.5).setRestitution(0.4), body);
+    const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, SYc, size], mats, half: size / 2 };
     if (!float) this.items.push(it); else (this.fixedCubes || (this.fixedCubes = [])).push(it);
     (this.cubes || (this.cubes = [])).push(it);
   }
@@ -349,7 +353,7 @@ export class Stage {
     const cw = d.creamWall || [1.2, 3.0, 3.0, 0];
     this.addBox({ x: px, y: cw[1] / 2, z: pz, sx: cw[0], sy: cw[1], sz: cw[2], ry: cw[3] * Math.PI / 180, mat: 'beige', dyn: false });
     const SL = d.slabSize || [5.4, 6, 2.6]; const [sx2, sz2] = this.W(d.slab[0], d.slab[1], SL[1] / 2);
-    this.addBox({ x: sx2, y: SL[1] / 2, z: sz2, sx: SL[0], sy: SL[1], sz: SL[2], ry: (d.slabYaw || 0) * Math.PI / 180, mat: 'stone', rep: d.slabRep, dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
+    this.addBox({ x: sx2, y: SL[1] / 2, z: sz2, sx: SL[0], sy: SL[1], sz: SL[2], ry: (d.slabYaw || 0) * Math.PI / 180, mat: 'stone', rep: d.slabRep, faceTex: d.slabTex, dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
     { const R = (d.dropIn && d.dropIn.r) || BALL_TYPES.matrix.r, [bx, bz] = this.W(d.pedestalBall[0], d.pedestalBall[1], R); const it = R === BALL_TYPES.matrix.r ? this.addBall(bx, R, bz, 'matrix') : this.addBallAt(bx, R, bz, 'matrix', R);
       // the matrix ball arrives from the camera side (video f211-f217: diameter 190 -> 76 px in 0.2 s) and then rests on the ground
       if (d.dropIn) this.armDrop(it, d.dropIn); }
@@ -391,7 +395,7 @@ export class Stage {
       if (this.time >= d.t) {
         const k = Math.min(1, (this.time - d.t) / d.dur), e = (1 - k) * (1 - k), c = d.cam || [0.075, 53.883, 54.923], f = d.near * e;
         m.visible = true; m.position.set(d.fx + (c[0] - d.fx) * f, d.fy + (c[1] - d.fy) * f, d.fz + (c[2] - d.fz) * f);
-        if (k >= 1) { d.done = true; d.it.body.setEnabled(true); d.it.pick = true; }
+        if (k >= 1) { d.done = true; d.it.body.setTranslation({ x: d.fx, y: d.fy, z: d.fz }, true); d.it.body.setEnabled(true); d.it.pick = true; }
       }
     }
     { const ph = (this.time + (this.def.spinPhase || 0)) % SPIN_PERIOD;
