@@ -8,7 +8,7 @@ export const GRAVITY = 40;                    // d/s^2 (tuned against the video'
 export const MAX_LAUNCH = 32;                 // d/s, measured top shot speed ~30
 export const ROLL_RES = 2.6;                  // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
 export const TICK_HZ = 20;                    // timer ticks per second (measured 20.05/s)
-export const SPIN_PERIOD = 5.0, SPIN_ON = 2.5, SPIN_OMEGA = 6.3; // measured: 2.5 s on / 2.5 s off, ~1 rev/s
+export const SPIN_PERIOD = 5.0, SPIN_ON = 2.47, SPIN_OMEGA = 7.05; // measured per frame (stages 4/5/9): on for ~2.47 s every 5 s, 7.05 rad/s (403 deg/s); at the end of the on-phase the bar snaps back to its rest pose
 export const HOLE_SIZE = 2.0, FLOOR_DEPTH = 6;
 
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
@@ -380,10 +380,13 @@ export class Stage {
         if (k >= 1) { d.done = true; d.it.body.setEnabled(true); d.it.pick = true; }
       }
     }
-    this.movers.forEach(m => {
-      if (spin) m.ang += SPIN_OMEGA * dt * (m.dir || 1);
-      m.body.setNextKinematicRotation({ x: 0, y: Math.sin(m.ang / 2), z: 0, w: Math.cos(m.ang / 2) });
-    });
+    { const ph = (this.time + (this.def.spinPhase || 0)) % SPIN_PERIOD;
+      this.movers.forEach(m => {
+        const on = ph < SPIN_ON; m.ang = m.ang0 + (on ? SPIN_OMEGA * ph * (m.dir || 1) : 0);
+        const q = { x: 0, y: Math.sin(m.ang / 2), z: 0, w: Math.cos(m.ang / 2) };
+        if (m.wasOn && !on) m.body.setRotation(q, true); else m.body.setNextKinematicRotation(q); // the snap back is a teleport (no velocity)
+        m.wasOn = on;
+      }); }
     // rolling resistance: a ball rolling on the floor loses speed at a constant rate (linear and spin together)
     this.items.forEach(it => {
       if (it.kind !== 'ball' || !it.alive) return; const b = it.body, v = b.linvel(), p = b.translation(); const sp = Math.hypot(v.x, v.z);
