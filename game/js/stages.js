@@ -68,7 +68,7 @@ STAGES[2] = { player: [452, 330, 'matrix'], clear: 200, time: 900, holes: HOLES,
   balls: [...scatter([[420,470],[455,470],[490,470],[438,490],[472,490],[420,510],[455,510],[490,510],[360,600],[540,640],[330,560],[580,500]]), [452, 420, 'dark']] };
 STAGES[3] = { player: [452, 330, 'matrix'], clear: 500, time: 1200, holes: HOLES, floor: 'olive', env: 'L', designed: true, cubeStyle: 'float',
   // two floating cubes (only their dark shadows are visible in the menu), white pads, a low tan plank
-  cubes: [[348, 395, 10], [463, 413, 5]],
+  cubes: [[348, 376, 10], [463, 394, 5]],
   pads: [[422, 350], [490, 346], [543, 384]],
   blocks: [[442, 497, 3.2, 0.9, 0.35, 0, 'beige']],
   bars: [[562, 560, 4.4, 25]],
@@ -81,10 +81,10 @@ STAGES[6] = { player: [452, 330, 'matrix'], clear: 300, time: 1200, holes: HOLES
   balls: [...scatter(rackRows(452, 478, 6)), [452, 400, 'dark'], [422, 400, 'blue']] };
 STAGES[7] = { player: [452, 330, 'matrix'], clear: 1000, time: 1800, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // giant dimpled white ball (r~2.9), long bars at the top and bottom, small pads and two thin sticks
-  pads: [[343, 367], [432, 368], [372, 402]],
+  pads: [[348, 364], [439, 368], [391, 396]],
   bars: [[325, 310, 4.2, 21], [575, 310, 4.2, -21], [328, 628, 4.3, 22], [412, 642, 4.3, 21], [505, 640, 4.3, 3], [590, 630, 4.3, -20],
-         [395, 420, 3.0, 90, 'rod'], [447, 415, 3.0, 90, 'rod']],
-  balls: [[439, 458, 'giant'], [382, 383, 'dark'], ...scatter([[500,470],[520,500],[470,560],[400,560]]) ] };
+         [428, 420, 3.0, 90, 'stick'], [467, 415, 3.0, 90, 'stick']],
+  balls: [[449, 472, 'giant'], [400, 376, 'dark'], ...scatter([[500,470],[520,500],[470,560],[400,560]]) ] };
 STAGES[8] = { player: [452, 330, 'matrix'], clear: 500, time: 1500, holes: HOLES, floor: 'olive', env: 'L', designed: true,
   // dark-green oval mat covering the upper part of the floor, light-green / teal pads at the near end, a long spinning bar and a thin rod
   ovals: [[0, -4.5, 8.9, 12.3, 0x2d6a14]],

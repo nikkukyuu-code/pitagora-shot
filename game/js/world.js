@@ -9,7 +9,7 @@ export const MAX_LAUNCH = 32;                 // d/s, measured top shot speed ~3
 export const ROLL_RES = 2.6;                  // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
 export const TICK_HZ = 20;                    // timer ticks per second (measured 20.05/s)
 export const SPIN_PERIOD = 5.0, SPIN_ON = 2.47, SPIN_OMEGA = 7.05; // measured per frame (stages 4/5/9): on for ~2.47 s every 5 s, 7.05 rad/s (403 deg/s); at the end of the on-phase the bar snaps back to its rest pose
-export const HOLE_SIZE = 2.0, FLOOR_DEPTH = 6;
+export const HOLE_SIZE = 2.07, FLOOR_DEPTH = 6;
 
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
 export const BALL_TYPES = {
@@ -90,7 +90,7 @@ export class Stage {
       case 'barside': m = new THREE.MeshLambertMaterial({ color: 0x5b4a2c }); break;
       case 'rodside': m = new THREE.MeshLambertMaterial({ color: 0xcfc9b0 }); break;
       case 'pit': m = new THREE.MeshLambertMaterial({ color: 0x40281a, side: THREE.DoubleSide }); break;
-      case 'pitbot': m = new THREE.MeshBasicMaterial({ color: 0x120a05 }); break;
+      case 'pitbot': m = new THREE.MeshBasicMaterial({ color: 0x0e0804 }); break;
       case 'ring': m = new THREE.MeshBasicMaterial({ color: 0xffffff }); break;
       default: m = new THREE.MeshLambertMaterial({ color: 0xcccccc });
     }
@@ -221,9 +221,9 @@ export class Stage {
   }
   addBar(b) {
     const [px, py, len, ang, mat = 'cream'] = b;
-    const sty = mat === 'plank' ? { th: 0.9, hh: 1.5 } : mat === 'rod' ? { th: 0.22, hh: 0.45 } : (mat === 'grey' || mat === 'wood' || mat === 'dark') ? { th: 0.8, hh: 0.6 } : { th: 0.7, hh: 0.9 };
+    const sty = mat === 'plank' ? { th: 0.9, hh: 1.5 } : mat === 'rod' ? { th: 0.22, hh: 0.45 } : mat === 'stick' ? { th: 0.6, hh: 0.8 } : (mat === 'grey' || mat === 'wood' || mat === 'dark') ? { th: 0.8, hh: 0.6 } : { th: 0.7, hh: 0.9 };
     const th = sty.th, hh = sty.hh; const [x, z] = this.W(px, py, hh / 2);
-    const mats = (mat === 'cream' || mat === 'plank' || mat === 'rod')
+    const mats = (mat === 'cream' || mat === 'plank' || mat === 'rod' || mat === 'stick')
       ? (() => { const side = this.mat(mat === 'rod' ? 'rodside' : 'barside'), top = this.mat(mat === 'rod' ? 'ring' : 'cream'); return [side, side, top, side, side, side]; })()
       : this.mat(mat);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), mats); mesh.position.set(x, hh / 2, z); this.group.add(mesh);
