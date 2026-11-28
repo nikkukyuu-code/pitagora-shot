@@ -14,7 +14,7 @@ export const HOLE_SIZE = 2.0, FLOOR_DEPTH = 6;
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
 export const BALL_TYPES = {
   white:  { r: 0.5,  dens: 1.0, rest: 0.55, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf6f6f6, shin: 70, label: 'white' },
-  blue:   { r: 0.5,  dens: 1.1, rest: 0.60, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
+  blue:   { r: 0.5,  dens: 4.0, rest: 0.60, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
   dark:   { r: 0.5,  dens: 2.6, rest: 0.40, fric: 0.5, ld: 0.05, ad: 0.5, color: 0x3b3b3e, shin: 120, label: 'dark steel' },
   silver: { r: 0.85, dens: 2.0, rest: 0.45, fric: 0.45, ld: 0.05, ad: 0.5, color: 0xa4a6a8, shin: 12, label: 'silver' },
   big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'big white' },
@@ -250,7 +250,7 @@ export class Stage {
     return this.addBall(x, bt.r, z, kind);
   }
   addBall(x, y, z, kind, vel) {
-    const bt = BALL_TYPES[kind] || BALL_TYPES.white;
+    const bt = Object.assign({}, BALL_TYPES[kind] || BALL_TYPES.white); if (this.def.ballRest && this.def.ballRest[kind] != null) bt.rest = this.def.ballRest[kind];
     const mat = new THREE.MeshPhongMaterial({ color: bt.color, shininess: bt.shin, specular: 0x888888 });
     if (bt.tex === 'matrix') mat.map = T.matrixTexture();
     if (bt.tex === 'dimple') mat.map = T.dimpleTexture();
@@ -388,7 +388,7 @@ export class Stage {
       const s = this.spawnQueue[i]; s.t -= dt;
       if (s.t <= 0) { s.n--; s.t += 0.11; const j = (this.rand() - 0.5) * 0.4; this.addBall(s.x + j, s.y, s.z + j * 0.5, 'white', { x: j * 2, y: 0, z: 0 }); if (s.n <= 0) this.spawnQueue.splice(i, 1); }
     }
-    this.world.step();
+    { const k = this.substeps || 1; this.world.timestep = dt / k; for (let i = 0; i < k; i++) this.world.step(); }
     if (this.shotUsed && !this.over) { this.ticks += dt * TICK_HZ; }
     this.checkHoles(); this.checkCubes();
     // mesh sync

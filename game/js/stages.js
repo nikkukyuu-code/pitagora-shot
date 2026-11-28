@@ -28,7 +28,7 @@ export const STAGES = {
     shotHint: [652, 484]
   },
   4: { // 28-ball rack with four spinning paddles (video: clear 300 / 900 ticks)
-    clear: 300, time: 900, holes: HOLES, floor: 'olive',
+    clear: 300, time: 900, holes: HOLES, floor: 'olive', ballRest: { white: 0.9 },
     balls: [...S4_RACK.map(p => [p[0], p[1]]), [422,383,'blue'], [455,383,'blue'], [491,383,'dark']],
     bars: [[308,636,3.9,23],[412,638,3.9,27],[492,640,3.9,27],[590,634,3.9,23]], spinPhase: 3.7,
     barStyle: 'cream',
