@@ -11,7 +11,7 @@ import * as T from './textures.js';
 const $ = id => document.getElementById(id);
 const ENV = { 1: 'L', 4: 'L', 7: 'L', 2: 'M', 5: 'M', 8: 'M', 3: 'R', 6: 'R', 9: 'R' };
 const MAX_PULL = 10, MIN_PULL = 0.9;
-const CELL_X = 26, CELL_Z = 33, MENU_SCALE_Z = 0.8, MENU_PX = 3.9;
+const CELL_X = 26, CELL_Z = 32.2, MENU_SCALE_Z = 0.72, MENU_PX = 4.9;
 const cellOff = id => { const i = (id - 1) % 3, j = Math.floor((id - 1) / 3); return new THREE.Vector3((i - 1) * CELL_X, 0, (j - 1) * CELL_Z); };
 
 // ---------- storage ----------
@@ -34,14 +34,14 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-12, 40,
 const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 2000);
 const stripCam = new THREE.PerspectiveCamera(60, 6, 0.3, 2000); stripCam.layers.enable(0); stripCam.layers.enable(1);
 const GAME_POS = new THREE.Vector3(0, C.CAM_H, C.CAM_Z), GAME_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-C.PHI, 0, 0));
-const MENU_POS = new THREE.Vector3(0, C.F / MENU_PX, -9), MENU_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+const MENU_POS = new THREE.Vector3(0, C.F / MENU_PX, -13.5), MENU_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 // strip camera fitted to the video's top strip (hole/corner homography, stage 4 f3440): camera above the near edge of the board, 9.2 high, 11 deg down, vertical fov ~50 deg
 let STRIP_F = 154.5; const STRIP_POS = new THREE.Vector3(-0.1, 9.23, 16.0), STRIP_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.192, 0, 0));
 let W = 1, H = 1, S = 1, stripH = 100;
 function layout() {
   W = innerWidth; H = innerHeight;
   S = Math.min(W / 460, H / 720);
-  $('app').style.setProperty('--s', S); $('app').style.setProperty('--d', Math.min(Math.max(S, 0.78), (W - 8) / 436));
+  { const dd = Math.min(Math.max(S, 0.78), (W - 8) / 436); $('app').style.setProperty('--hs', Math.max(0, Math.min(12 * dd, W / 2 - 218 * dd - 4)) + 'px'); } $('app').style.setProperty('--s', S); $('app').style.setProperty('--d', Math.min(Math.max(S, 0.78), (W - 8) / 436));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   stripH = Math.round(144 * S);
@@ -54,7 +54,7 @@ function layout() {
   placeMenu(); placeLabels();
 }
 // stage 5: the top strip is a scripted picture (video f2322-f2650): olive corridor between hedges and a large black dinosaur, static
-const decoScene = new THREE.Scene(), decoCam = new THREE.PerspectiveCamera(50, 6, 0.1, 500); let decoBuilt = false;
+const decoScene = new THREE.Scene(), decoCam = new THREE.PerspectiveCamera(50, 6, 0.1, 500); let decoBuilt = false, decoBig = null; const decoSmall = [];
 const dpx = (u, v, D) => [(u - 450) / STRIP_F * D, -(v - 72) / STRIP_F * D];
 function poly(pts, D, mat) { const sh = new THREE.Shape(); pts.forEach(([u, v], i) => { const [x, y] = dpx(u, v, D); i ? sh.lineTo(x, y) : sh.moveTo(x, y); }); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat); m.position.z = -D; return m; }
 function buildDeco() {
@@ -66,7 +66,31 @@ function buildDeco() {
   decoScene.add(poly([[-600, 150], [-600, 144], [110, 144], [470, 56], [500, 60], [840, 144], [840, 150]], 30, new THREE.MeshBasicMaterial({ color: 0x6c9238 })));
   const tan = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.25), new THREE.MeshBasicMaterial({ color: 0xcdbb88 })); const [tx, ty] = dpx(490, 54, 29); tan.position.set(tx, ty, -29); decoScene.add(tan);
   const pit = new THREE.Mesh(new THREE.CircleGeometry(0.25, 14), new THREE.MeshBasicMaterial({ color: 0x3b2a18 })); const [px2, py2] = dpx(518, 80, 29.5); pit.position.set(px2, py2, -29.5); pit.scale.set(1.2, 0.5, 1); decoScene.add(pit);
-  const d = makeBigTrike(); const D = 13, [dx, dy] = dpx(300, 114, D); d.position.set(dx, dy, -D); d.rotation.set(0.1, -0.35, 0, 'YXZ'); d.scale.setScalar(2.3); decoScene.add(d);
+  const d = makeBigTrike(); const D = 13, [dx, dy] = dpx(375, 120, D); d.position.set(dx, dy, -D); d.rotation.set(0.1, -1.1, 0, 'YXZ'); d.scale.setScalar(2.1); decoScene.add(d); decoBig = d;
+  for (let i = 0; i < 2; i++) { const sd = makeBigTrike(); sd.scale.setScalar(0.5); sd.visible = false; decoScene.add(sd); decoSmall.push(sd); }
+}
+// scripted strip scenery (video f2314-f3368, t0 = f2314; kinematic-style scripted motion, decorative only):
+// big triceratops stands (f2330-2800), walks toward the strip camera and leaves at the left (f2810-2874), two small ones wander at the far end (f2878-3312), the big one is back at f3320.
+const DECO_CYCLE = (3376 - 2314) / 30;
+function updateDeco(tt) {
+  const f = 2314 + (tt % DECO_CYCLE) * 30, ph = tt * 4.4;
+  const ref = { x: 385, y: 120, D: 13 };
+  const big = decoBig; if (!big) return;
+  let show = true, x = ref.x, y = ref.y, D = ref.D, yaw = -1.1, mv = false;
+  if (f >= 2800 && f < 2878) { // approach, huge, gone
+    const k = Math.min(1, (f - 2800) / 74), e = k * k; mv = true;
+    x = ref.x - 120 * k; y = ref.y + 55 * e; D = ref.D - 9 * e; yaw = -1.1 + 1.1 * k;
+    if (f >= 2874) show = false;
+  } else if (f >= 2878 && f < 3318) show = false;
+  big.visible = show; const [dx, dy] = dpx(x, y, D); big.position.set(dx, dy + (mv ? Math.abs(Math.sin(ph)) * 0.05 : 0), -D); big.rotation.set(0.1, yaw, 0, 'YXZ'); big.scale.setScalar(2.1);
+  const lg = big.userData.legs; lg.forEach((l, i) => { l.rotation.x = Math.sin(ph + (i % 2 ? Math.PI : 0)) * (mv ? 0.5 : 0.07); });
+  const far = f >= 2878 && f < 3318;
+  decoSmall.forEach((s, i) => {
+    s.visible = far; if (!far) return; const tf = (f - 2878) / 30, w = i ? 1.7 : 1.1;
+    const px = (i ? 468 : 446) + Math.sin(tf * 0.5 * w + i * 2) * 14, py = (i ? 56 : 54) + Math.cos(tf * 0.4 * w + i) * 2.5, D2 = 30; const [sx, sy] = dpx(px, py, D2);
+    s.position.set(sx, sy, -D2); s.rotation.set(0.1, -0.9 + Math.cos(tf * 0.5 * w + i * 2) * 0.6, 0, 'YXZ'); s.scale.setScalar(1.3);
+    s.userData.legs.forEach((l, j) => { l.rotation.x = Math.sin(tf * 5 + (j % 2 ? Math.PI : 0)) * 0.3; });
+  });
 }
 function render() {
   const pr = renderer.getPixelRatio();
@@ -74,7 +98,7 @@ function render() {
   renderer.clear(); renderer.render(scene, cam);
   renderer.setViewport(0, H - stripH, W, stripH); renderer.setScissor(0, H - stripH, W, stripH);
   renderer.clearDepth();
-  if (stage && stage.def.stripDeco && (mode === 'play' || mode === 'result')) { if (!decoBuilt) buildDeco(); decoCam.aspect = stripCam.aspect; decoCam.fov = stripCam.fov; decoCam.updateProjectionMatrix(); renderer.render(decoScene, decoCam); }
+  if (stage && stage.def.stripDeco && (mode === 'play' || mode === 'result')) { if (!decoBuilt) buildDeco(); decoCam.aspect = stripCam.aspect; decoCam.fov = stripCam.fov; decoCam.updateProjectionMatrix(); updateDeco(stage.time || 0); renderer.render(decoScene, decoCam); }
   else renderer.render(scene, stripCam);
 }
 
@@ -232,6 +256,8 @@ function placeLabels() {
   placeCounter();
 }
 function placeCounter() { const c = $('counter'); if (c.style.display === 'none') return; const [x, y] = toScreen(new THREE.Vector3(0, 0, 13.6)); c.style.left = (x - 33 * S) + 'px'; c.style.top = (y - 17 * S) + 'px'; }
+// video: no '+N' popup exists. A scored hole's number box shows its digit in red, goes blank for ~0.25 s, then shows the digit again
+function holeFlash(e) { [...$('labels').children].forEach(d => { if (Math.abs(+d.dataset.x - e.x) < 0.01 && Math.abs(+d.dataset.z - e.z) < 0.01) { d.classList.remove('lf'); void d.offsetWidth; d.classList.add('lf'); } }); }
 function popup(x, z, v) {
   const [sx, sy] = toScreen(new THREE.Vector3(x, 0.5, z)); const d = document.createElement('div'); d.className = 'pop' + (v >= 10 ? ' big' : ''); d.textContent = '+' + v;
   d.style.left = sx + 'px'; d.style.top = (sy - 10 * S) + 'px'; $('pops').appendChild(d); setTimeout(() => d.remove(), 1200);
@@ -347,14 +373,14 @@ function frame(now) {
   if (mode === 'trans') stepTrans(dt);
   else if ((mode === 'play' || mode === 'result') && stage && !paused) {
     acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 5) { stage.update(1 / 60); acc -= 1 / 60; } if (n >= 5) acc = 0;
-    const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v));
-    if (stage.score !== lastScore) { lastScore = stage.score; const sb = $('scoreBox'); sb.classList.add('flash'); setTimeout(() => sb.classList.remove('flash'), 130); }
+    const ev = stage.holeEvents.splice(0); ev.forEach(e => holeFlash(e));
+    if (stage.score !== lastScore) { lastScore = stage.score; const sb = $('scoreBox'); sb.classList.remove('flash'); void sb.offsetWidth; sb.classList.add('flash'); }
     $('scoreBox').textContent = stage.score; $('timerBox').textContent = stage.timeLeft();
     if (stageId === 5) $('counter').textContent = stage.ballCount();
   }
   render(); requestAnimationFrame(frame);
 }
-window.__game = { setStrip(f, x, y, z, p) { STRIP_F = f; STRIP_POS.set(x, y, z); STRIP_Q.setFromEuler(new THREE.Euler(-p * Math.PI / 180, 0, 0)); stripCam.position.copy(STRIP_POS); stripCam.quaternion.copy(STRIP_Q); layout(); }, pause(b) { paused = b; }, render() { render(); }, forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => popup(e.x, e.z, e.v)); }, get stage() { return stage; }, get scene() { return scene; }, get previews() { return previews; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
+window.__game = { setStrip(f, x, y, z, p) { STRIP_F = f; STRIP_POS.set(x, y, z); STRIP_Q.setFromEuler(new THREE.Euler(-p * Math.PI / 180, 0, 0)); stripCam.position.copy(STRIP_POS); stripCam.quaternion.copy(STRIP_Q); layout(); }, pause(b) { paused = b; }, render() { render(); }, forceEnd(score) { stage.shotUsed = true; if (score != null) stage.score = score; stage.ticks = stage.def.time - 1; stage.update(1 / 60); stage.update(1 / 60); }, ff(sec) { for (let i = 0; i < sec * 60; i++) { stage.update(1 / 60); } const ev = stage.holeEvents.splice(0); ev.forEach(e => holeFlash(e)); }, get stage() { return stage; }, get scene() { return scene; }, get previews() { return previews; }, get mode() { return mode; }, startStage, goMenu, resetStage, store, release: () => release(), get cam() { return cam; }, get stripCam() { return stripCam; }, toScreen, S: () => S, async waitReady() { while (!physicsReady || mode === 'trans') await new Promise(r => setTimeout(r, 50)); } };
 
 (async function init() {
   setLang(detectLang()); buildLangs(); buildMenuButtons(); buildMenu(); layout(); refreshText();

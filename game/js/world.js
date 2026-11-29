@@ -305,7 +305,10 @@ export class Stage {
   addAnimal(a) {
     const g = makeAnimal(a.kind); this.group.add(g);
     const path = a.path.slice(); const [sx, sz] = this.W(a.px[0], a.px[1]);
-    const rec = { g, path, i: 0, x: sx, z: sz, speed: a.speed, t: this.rand() * 5, ud: g.userData, kind: 'animal' };
+    const rec = { g, path, i: 0, x: sx, z: sz, speed: a.speed, t: this.rand() * 5, ud: g.userData, kind: 'animal', moving: true };
+    if (a.track) { // measured video track: [frame, px, py] keyframes, t0 = frame of play start; the kinematic body follows it (idle before the first key)
+      rec.track = a.track.map(([f, x, y]) => { const [wx, wz] = this.W(x, y, 0.4); return [(f - a.t0) / 30, wx, wz]; }); rec.x = rec.track[0][1]; rec.z = rec.track[0][2]; rec.t = 0; g.position.set(rec.x, 0, rec.z);
+    }
     g.position.set(sx, 0, sz);
     if (this.physics) {
       const u = g.userData;
@@ -412,6 +415,16 @@ export class Stage {
       b.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, true); const w = b.angvel(); b.setAngvel({ x: w.x * f, y: w.y, z: w.z * f }, true);
     });
     this.animals.forEach(a => {
+      if (a.track) {
+        const T = a.track, tt = this.time; let k = 0; while (k < T.length - 1 && tt > T[k + 1][0]) k++;
+        const A = T[k], B = T[Math.min(k + 1, T.length - 1)]; const u = B[0] > A[0] ? Math.min(1, Math.max(0, (tt - A[0]) / (B[0] - A[0]))) : 1;
+        const nx = A[1] + (B[1] - A[1]) * u, nz = A[2] + (B[2] - A[2]) * u, dx = nx - a.x, dz = nz - a.z;
+        a.moving = Math.hypot(dx, dz) > 0.002; if (Math.hypot(dx, dz) > 0.004) a.rot = Math.atan2(-dx, -dz);
+        a.x = nx; a.z = nz;
+        a.body.setNextKinematicTranslation({ x: a.x, y: a.ud.hh, z: a.z });
+        if (a.rot != null) a.body.setNextKinematicRotation({ x: 0, y: Math.sin(a.rot / 2), z: 0, w: Math.cos(a.rot / 2) });
+        return;
+      }
       const tgt = a.path[a.i % a.path.length]; const dx = tgt[0] - a.x, dz = tgt[1] - a.z, dist = Math.hypot(dx, dz);
       if (dist < 0.2) { a.i++; } else { a.x += dx / dist * a.speed * dt; a.z += dz / dist * a.speed * dt; a.rot = Math.atan2(-dx, -dz); }
       a.body.setNextKinematicTranslation({ x: a.x, y: a.ud.hh, z: a.z });
@@ -432,7 +445,7 @@ export class Stage {
       it.mesh.position.set(t.x, t.y, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);
     }
     this.movers.forEach(m => { m.mesh.rotation.y = m.ang; });
-    this.animals.forEach(a => { const t = a.body.translation(); a.g.position.set(t.x, 0, t.z); if (a.rot != null) a.g.rotation.y = a.rot; walkCycle(a.g, this.time + a.t, true); });
+    this.animals.forEach(a => { const t = a.body.translation(); a.g.position.set(t.x, 0, t.z); if (a.rot != null) a.g.rotation.y = a.rot; walkCycle(a.g, this.time + a.t, a.moving !== false); });
     // the round ends only when the timer reaches 0 (verified in the video: result appears at timer 0)
     if (this.shotUsed && !this.over && this.ticks >= this.def.time) this.finish();
   }

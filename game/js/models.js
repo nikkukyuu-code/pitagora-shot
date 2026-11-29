@@ -7,12 +7,12 @@ export function makeAnimal(kind) {
   const g = new THREE.Group(), legs = [];
   let hw = 0.8, hl = 1.8, hh = 0.9;
   if (kind === 'cat') {
-    const fur = M(0x8a7a62), dark = M(0x4a3f33), red = M(0xc0301f);
+    const fur = M(0x8d867a), dark = M(0x3a342c), red = M(0xc0301f);
     g.add(sph(1, fur, 0, 0.9, 0, 0.7, 0.55, 1.5));
     g.add(sph(0.62, fur, 0, 1.15, -1.6, 1, 0.9, 0.95));
     g.add(box(0.2, 0.3, 0.2, dark, -0.35, 1.7, -1.55)); g.add(box(0.2, 0.3, 0.2, dark, 0.35, 1.7, -1.55));
     g.add(box(1.0, 0.18, 0.2, red, 0, 0.95, -1.15));
-    const tail = box(0.18, 0.18, 1.5, dark, 0, 1.0, 1.9); tail.rotation.x = -0.4; g.add(tail);
+    for (let i = 0; i < 5; i++) { const seg = box(0.26, 0.26, 0.32, i % 2 ? M(0xc9c2b2) : dark, 0, 0.98 + i * 0.05, 1.65 + i * 0.3); g.add(seg); }
     for (const [x, z] of [[-0.35, -0.9], [0.35, -0.9], [-0.35, 0.9], [0.35, 0.9]]) { const l = box(0.22, 0.7, 0.22, dark, x, 0.35, z); g.add(l); legs.push(l); }
     hw = 0.8; hl = 1.9; hh = 1.0;
   } else if (kind === 'trike') {
@@ -51,7 +51,7 @@ export function walkCycle(g, t, moving) {
 }
 // large black ceratopsian shown only in the stage-5 top strip (video f2322-f2650: it stands still, seen from behind-right). Faces -z.
 export function makeBigTrike() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), legs = [];
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
   x.fillStyle = '#1b1c1f'; x.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 16; i++) { x.fillStyle = `rgba(95,98,104,${0.10 + (i % 3) * 0.05})`; x.fillRect(i * 8 + 1, 0, 3, 128); }
@@ -64,10 +64,11 @@ export function makeBigTrike() {
   const frill = sph(1, skin, 0, 2.45, -1.95, 1.25, 1.05, 0.16, 20); frill.rotation.x = -0.55; g.add(frill);
   for (const sx of [-0.55, 0.55]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.13, 1.3, 10), horn); h.position.set(sx, 2.35, -3.25); h.rotation.x = -1.2; g.add(h); }
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 10), horn); nose.position.set(0, 1.95, -3.2); nose.rotation.x = -1.5; g.add(nose);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.8, 14), skin); tail.rotation.x = Math.PI / 2; tail.position.set(0, 1.0, 3.9); tail.rotation.x = Math.PI / 2 + 0.12; g.add(tail);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.62, 4.4, 14), skin); tail.position.set(0, 0.95, 4.1); tail.rotation.x = Math.PI / 2 + 0.38; g.add(tail);
   for (const [lx, lz] of [[-0.85, -0.9], [0.85, -0.9], [-0.85, 1.7], [0.85, 1.7]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 1.45, 10), skin); leg.position.set(lx, 0.72, lz); g.add(leg);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 1.45, 10), skin); leg.position.set(lx, 0.72, lz); g.add(leg); legs.push(leg);
     g.add(sph(0.42, dark, lx, 0.1, lz - 0.1, 1, 0.45, 1.4, 10));
   }
+  g.userData = { legs };
   return g;
 }
