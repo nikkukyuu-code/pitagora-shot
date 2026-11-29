@@ -73,3 +73,8 @@ Audit findings (video vs game) and what was done:
 - **Animals (kinematic bodies following measured video tracks, keyframes [frame,px,py], t0 = play start frame):** stage 1 raccoon idles until f548 then wanders left, back right and runs up into the ring (tracked f548-f936); stage 9 raccoon (was an armadillo) idles then dashes between left/right lower board and up the left side (rough: tracker noisy); stage 5 two black dinosaurs stand until ~f2800, then the lower one runs up the middle, the upper one moves right (tracked f2800-f3250). Raccoon model got a ringed tail.
 - **Stage 5 top strip (decorative, scripted):** timeline from the video: big triceratops stands f2330-2800, walks toward the strip camera and leaves left f2800-2874, two small ones wander at the far end f2878-3312, the big one is back f3320 (cycle 35.4 s). Smaller/thinner-tailed model, side pose.
 - Tests: mikire 952/0, play 97/97 (after the HUD/menu changes; the check caught banner clipping at all sizes and an off-screen score box at 320x568 -> fixed).
+
+## Round 8 (09:34 JST)
+- Menu thumbnails clipped to the interior of their green box (material clipping planes per preview, `localClippingEnabled`); stage 1 stones / stage 5 arch no longer spill into neighbours.
+- Hole label panels: larger (72 % of the cell height), dark translucent (rgba 6,28,12,.62), white border (thicker top/bottom), 20u text.
+- Screenshots re-taken from the current build (label 09:35:31): menu, real mid-chain (stage 4, 0.3 s after the rack break), result. mikire 952/0, play 97/97.

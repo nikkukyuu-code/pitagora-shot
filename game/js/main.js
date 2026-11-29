@@ -27,6 +27,7 @@ const totalBest = () => Object.values(store.best).reduce((a, b) => a + b, 0);
 // ---------- renderer / scene ----------
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.localClippingEnabled = true;
 renderer.setClearColor(0x000064, 1); renderer.autoClear = false; renderer.setScissorTest(true);
 const scene = new THREE.Scene();
 scene.add(new THREE.AmbientLight(0xffffff, 1.55));
@@ -122,6 +123,9 @@ function buildMenu() {
     const bt = (w, d, x, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), m); b.position.set(x, hgt / 2 - 0.1, z); box.add(b); };
     bt(2 * hx, th, 0, -hz + th / 2, rim); bt(2 * hx, th, 0, hz - th / 2, rim); bt(th, 2 * hz, -hx + th / 2, 0, rim2); bt(th, 2 * hz, hx - th / 2, 0, rim2);
     const bottom = new THREE.Mesh(new THREE.PlaneGeometry(2 * hx, 2 * hz), inner); bottom.rotation.x = -Math.PI / 2; bottom.position.y = -0.15; box.add(bottom);
+    // clip everything of the preview to the interior of its box (video: each thumbnail stays inside its green frame)
+    { const ix = hx - th, iz = hz - th, pl = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -(off.x - ix)), new THREE.Plane(new THREE.Vector3(-1, 0, 0), off.x + ix), new THREE.Plane(new THREE.Vector3(0, 0, 1), -(off.z - iz)), new THREE.Plane(new THREE.Vector3(0, 0, -1), off.z + iz)];
+      st.group.traverse(o => { if (!o.isMesh) return; const cl = m => { const c = m.clone(); c.clippingPlanes = pl; c.clipShadows = true; return c; }; o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); }); }
     g.add(box); g.add(st.group); g.position.copy(off); scene.add(g);
     previews[id] = { g, st };
     if (id === 1) { st.strip.position.copy(off); scene.add(st.strip); previewStrip = st.strip; }
@@ -134,7 +138,7 @@ function placeMenu() {
     const off = cellOff(id), el = layer.children[id - 1];
     const px = (x, z) => { const v = new THREE.Vector3(x, 0, z).project(menuCamTmp()); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
     const [x0, y0] = px(off.x - 10.5, off.z - 13), [x1, y1] = px(off.x + 10.5, off.z + 13);
-    const cx = (x0 + x1) / 2 - (W / 2 - 450 * S), cy = (y0 + y1) / 2, w = Math.max(50, (x1 - x0) * 0.98), h = Math.max(38, (y1 - y0) * 0.5); el.style.left = (cx - w / 2) + 'px'; el.style.top = (cy - h / 2) + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
+    const cx = (x0 + x1) / 2 - (W / 2 - 450 * S), cy = (y0 + y1) / 2, w = Math.max(50, (x1 - x0) * 0.98), h = Math.max(38, (y1 - y0) * 0.72); el.style.left = (cx - w / 2) + 'px'; el.style.top = (cy - h / 2) + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
   }
 }
 let _mc; function menuCamTmp() { if (!_mc) _mc = cam.clone(); _mc.position.copy(MENU_POS); _mc.quaternion.copy(MENU_Q); _mc.updateMatrixWorld(true); _mc.projectionMatrix.copy(cam.projectionMatrix); _mc.projectionMatrixInverse.copy(cam.projectionMatrixInverse); return _mc; }
