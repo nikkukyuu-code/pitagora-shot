@@ -10,8 +10,8 @@ for (const v of [30, 60, 86, 120]) for (const ang of [30, 90, 150, 210, 270, 330
     ball.body.setLinvel({ x: -Math.cos(a) * v, y: 0, z: -Math.sin(a) * v }, true); st.shotUsed = true;
     for (let k = 0; k < 300; k++) st.update(1 / 60);
     const q = leg.body.rotation(); const up = 1 - 2 * (q.x * q.x + q.z * q.z); const t = top.body.translation(); const l = leg.body.translation();
-    return { done: g.done, tilt: Math.round(Math.acos(Math.max(-1, Math.min(1, up))) * 180 / Math.PI), legY: +l.y.toFixed(2), topY: +t.y.toFixed(2) };
+    return { done: g.done, tilt: Math.round(Math.acos(Math.max(-1, Math.min(1, up))) * 180 / Math.PI), legY: +l.y.toFixed(2), topY: +t.y.toFixed(2), hanging: st.items.filter(i => i.kind === 'ball' && i.alive !== false && i.body.translation().y > 1.5 && i.body.isSleeping()).length };
   }, v, ang);
-  n++; const good = r.done && r.tilt > 45 && r.topY < 1; if (!good) bad++; console.log(good ? 'OK  ' : 'BAD ', v, ang, JSON.stringify(r));
+  n++; const good = r.done && r.tilt > 45 && r.topY < 1 && r.hanging === 0; if (!good) bad++; console.log(good ? 'OK  ' : 'BAD ', v, ang, JSON.stringify(r));
 }
 console.log(`rolling hits: ${n - bad}/${n} topple`); await b.close(); s.close();

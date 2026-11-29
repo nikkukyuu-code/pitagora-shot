@@ -10,8 +10,8 @@ for (const [type, y, v, nt] of [['white', 0.5, 100], ['white', 3.0, 100], ['whit
     ball.body.setLinvel({ x: dx / L * v, y: 0, z: dz / L * v }, true); ball.body.setGravityScale(0, true); st.shotUsed = true;
     for (let k = 0; k < 300; k++) { st.update(1 / 60); if (k === 20) ball.body.setGravityScale(1, true); }
     const q = leg.body.rotation(); const up = new G.cam.position.constructor(0, 1, 0).applyQuaternion(new G.cam.quaternion.constructor(q.x, q.y, q.z, q.w));
-    const a = leg.body.translation(), c = top.body.translation(); return { done: g.done, legY: +a.y.toFixed(2), legTiltDeg: +(Math.acos(Math.min(1, up.y)) * 180 / Math.PI).toFixed(0), topY: +c.y.toFixed(2) };
+    const a = leg.body.translation(), c = top.body.translation(); return { done: g.done, legY: +a.y.toFixed(2), legTiltDeg: +(Math.acos(Math.min(1, up.y)) * 180 / Math.PI).toFixed(0), topY: +c.y.toFixed(2), hanging: st.items.filter(i => i.kind === 'ball' && i.alive !== false && i.body.translation().y > 1.5 && i.body.isSleeping()).length };
   }, type, y, v, nt);
-  const good = r.done && r.legTiltDeg > 45 && r.topY < 1.0; if (!good) fails++; console.log(good ? 'OK  ' : 'FAIL', type, y, v, JSON.stringify(r));
+  const good = r.done && r.legTiltDeg > 45 && r.topY < 1.0 && r.hanging === 0; if (!good) fails++; console.log(good ? 'OK  ' : 'FAIL', type, y, v, JSON.stringify(r));
 }
 console.log(`support-hit audit: ${fails ? 'FAIL' : 'all fall'}`); await b.close(); s.close(); process.exit(fails ? 1 : 0);

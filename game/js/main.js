@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import * as WORLD from './world.js?v=r300031';
+import * as WORLD from './world.js?v=r300124';
 import { STAGES } from './stages.js';
 import * as C from './camera.js';
 import { LANGS, t, setLang, getLang, detectLang } from './i18n.js';

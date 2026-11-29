@@ -563,8 +563,16 @@ export class Stage {
     b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setLinearDamping(it.kind === 'bar' ? 0.3 : 0.3); b.setAngularDamping(0.6); b.enableCcd(true);
     if (it.mover) { it.mover.stopped = true; this.movers = this.movers.filter(m => m !== it.mover); }
   }
+  // objects that were put to sleep resting on a body that is now free (balls on the table top, bricks on a stone) must wake with it, or they would hang in the air
+  wakeResting(it) {
+    if (!it.size) return; const c = it.body.translation(), top = c.y + it.size[1] / 2;
+    this.items.forEach(o => {
+      if (o === it || !o.dyn || !o.body || o.alive === false || !o.body.isSleeping()) return; const p = o.body.translation(); const r = o.kind === 'ball' ? o.r : Math.max(...o.size) / 2;
+      if (Math.abs(p.x - c.x) <= it.size[0] / 2 + r && Math.abs(p.z - c.z) <= it.size[2] / 2 + r && p.y >= top - 0.3 && p.y <= top + 10) o.body.wakeUp();
+    });
+  }
   // at the moment of the shot the things the object was carrying (the table top on its pillar) are freed as well
-  wakeLinked(it) { if (it.wakeWith) it.wakeWith.forEach(o => { this.wake(o); o.wasLatent = false; }); }
+  wakeLinked(it) { this.wakeResting(it); if (it.wakeWith) it.wakeWith.forEach(o => this.wakeResting(o)); if (it.wakeWith) it.wakeWith.forEach(o => { this.wake(o); o.wasLatent = false; }); }
   // the player let go of a taken object without shooting: it goes back to being scenery (bars resume their spin)
   relatch(it) {
     if (!it.wasLatent) return; it.wasLatent = false; it.latent = true; it.dyn = false; const b = it.body;
@@ -601,7 +609,7 @@ export class Stage {
           const c = m.body.translation(), h = [m.size[0] / 2, m.size[1] / 2, m.size[2] / 2], pad = r + 0.12;
           if (Math.abs(q.x - c.x) > h[0] + pad || Math.abs(q.z - c.z) > h[2] + pad || Math.abs(q.y - c.y) > h[1] + pad) continue;
           if (m.role === 'platform' && q.y > c.y + h[1] - 0.05) continue; // on top of the platform: resting load, not a hit
-          g.done = true; g.hitBy = it; g.members.forEach(o => { if (o.latent) { this.wake(o, true); o.wasLatent = false; } o.body.wakeUp(); }); this.supportFalls = (this.supportFalls || 0) + 1; break;
+          g.done = true; g.hitBy = it; g.members.forEach(o => { if (o.latent) { this.wake(o, true); o.wasLatent = false; } o.body.wakeUp(); this.wakeResting(o); }); this.supportFalls = (this.supportFalls || 0) + 1; break;
         }
         if (g.done) break;
       }
