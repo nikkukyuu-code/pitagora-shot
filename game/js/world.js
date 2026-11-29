@@ -1,27 +1,35 @@
 import * as THREE from 'three';
 import RAPIER from '../vendor/rapier.mjs';
-import { px2w, FLOOR_W, FLOOR_L, F, DESIGN_W, DESIGN_H } from './camera.js';
+import { px2w, FLOOR_W, FLOOR_L, F, DESIGN_W, DESIGN_H, CAM_H, CAM_Z } from './camera.js';
 import * as T from './textures.js';
 import { makeAnimal, walkCycle } from './models.js';
 
-export const GRAVITY = 40;                    // d/s^2 (tuned against the video's fall/roll timing)
-export const MAX_LAUNCH = 32;                 // d/s, measured top shot speed ~30
-export const ROLL_RES = 2.6;                  // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
+export const GRAVITY = 60;                    // d/s^2 (tuned against the video's fall/roll timing)
+export const MAX_LAUNCH = 120;                 // d/s, measured top shot speed ~30
+export const ROLL_RES = 0.35;                 // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
 export const TICK_HZ = 20;                    // timer ticks per second (measured 20.05/s)
 export const SPIN_PERIOD = 5.0, SPIN_ON = 2.47, SPIN_OMEGA = 7.05; // measured per frame (stages 4/5/9): on for ~2.47 s every 5 s, 7.05 rad/s (403 deg/s); at the end of the on-phase the bar snaps back to its rest pose
 export const HOLE_SIZE = 2.07, FLOOR_DEPTH = 6;
+// Gentle dish around every hole (Round 10, measured from the floor shading + ball tracks near holes in the video):
+// constant slope tan(10 deg) over the first 2.0 u outside the hole edge, then the slope fades to 0 at 3.7 u (dish radius from the hole centre ~4.7 u, rim depth 0.5 u).
+export const DISH = { s: 0.176, flat: 2.0, ramp: 1.7 };
+export function dishDepth(dm) { const R = DISH.flat + DISH.ramp; if (dm >= R) return 0; if (dm <= DISH.flat) return -(DISH.s * (DISH.flat - dm) + DISH.s * DISH.ramp / 2); const t = R - dm; return -(DISH.s * t * t / (2 * DISH.ramp)); }
+export const DISH_RIM = dishDepth(0);
+// shading baked from the video: darker on the NW side of a dish, brighter on the SE side (ratio of floor brightness, sRGB)
+export function dishShade(dm, ang) { const R = DISH.flat + DISH.ramp; if (dm >= R) return 1; const f = dm <= 1.4 ? 1 : 0.5 * (1 + Math.cos(Math.PI * (dm - 1.4) / (R - 1.4))); return 1 + f * (0.10 * Math.cos(ang - Math.PI / 4) - 0.025); }
+export const DENS_BALL = 3, DENS_BOX = 6;                 // Round 10: all objects heavier (balls x3, boxes/stones/cubes x6); relative weights between kinds unchanged
 
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
 export const BALL_TYPES = {
-  white:  { r: 0.5,  dens: 1.0, rest: 0.55, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf6f6f6, shin: 70, label: 'white' },
-  blue:   { r: 0.5,  dens: 4.0, rest: 0.60, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
-  dark:   { r: 0.5,  dens: 2.6, rest: 0.40, fric: 0.5, ld: 0.05, ad: 0.5, color: 0x3b3b3e, shin: 120, label: 'dark steel' },
-  silver: { r: 0.85, dens: 2.0, rest: 0.45, fric: 0.45, ld: 0.05, ad: 0.5, color: 0xa4a6a8, shin: 12, label: 'silver' },
-  big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'big white' },
-  table:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'table white' },
-  matrix: { r: 1.75, dens: 0.8, rest: 0.45, fric: 0.45, ld: 0.05, ad: 0.5, color: 0xffffff, shin: 30, label: 'matrix', tex: 'matrix' },
-  giant:  { r: 2.9,  dens: 0.9, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.5, color: 0xf6f6f6, shin: 50, label: 'giant', tex: 'dimple' },
-  pearl:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.5, ld: 0.05, ad: 0.6, color: 0xf2f2f2, shin: 60, label: 'x' }
+  white:  { r: 0.5,  dens: 1.0, rest: 0.55, fric: 0.05, ld: 0, ad: 0, color: 0xf6f6f6, shin: 70, label: 'white' },
+  blue:   { r: 0.5,  dens: 4.0, rest: 0.60, fric: 0.05, ld: 0, ad: 0, color: 0xa6e6e2, shin: 90, label: 'light-blue' },
+  dark:   { r: 0.5,  dens: 2.6, rest: 0.40, fric: 0.05, ld: 0, ad: 0, color: 0x3b3b3e, shin: 120, label: 'dark steel' },
+  silver: { r: 0.85, dens: 2.0, rest: 0.45, fric: 0.05, ld: 0, ad: 0, color: 0xa4a6a8, shin: 12, label: 'silver' },
+  big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'big white' },
+  table:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'table white' },
+  matrix: { r: 1.75, dens: 0.8, rest: 0.45, fric: 0.05, ld: 0, ad: 0, color: 0xffffff, shin: 30, label: 'matrix', tex: 'matrix' },
+  giant:  { r: 2.9,  dens: 0.9, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf6f6f6, shin: 50, label: 'giant', tex: 'dimple' },
+  pearl:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'x' }
 };
 const ballGeo = new THREE.SphereGeometry(1, 28, 18);
 
@@ -64,7 +72,7 @@ export class Stage {
     this.buildFloor();
     this.buildBoundary();
     this.buildEnvironment();
-    (d.holes || []).forEach(h => { const [x, z] = this.W(h[0], h[1]); this.holes.push({ x: x, z: z, v: h[2] }); });
+    (d.holes || []).forEach(h => { const [x, z] = this.W(h[0], h[1], DISH_RIM); this.holes.push({ x: x, z: z, v: h[2] }); });
     this.holes.forEach(h => this.holePit(h));
     this.addDecals();
     if (d.ruins) this.buildRuins();
@@ -112,42 +120,55 @@ export class Stage {
     const d = this.def, ext = d.extendNear || 0;
     const zf = -FLOOR_L / 2, zn = FLOOR_L / 2 + ext, hw = FLOOR_W / 2;
     this.zFar = zf; this.zNear = zn; this.hw = hw;
-    const shape = new THREE.Shape();
-    shape.moveTo(-hw, -zn); shape.lineTo(hw, -zn); shape.lineTo(hw, -zf); shape.lineTo(-hw, -zf); shape.closePath();
-    (d.holes || []).forEach(h => {
-      const [x, z] = this.W(h[0], h[1]); const s = HOLE_SIZE / 2;
-      const p = new THREE.Path(); p.moveTo(x - s, -(z - s)); p.lineTo(x - s, -(z + s)); p.lineTo(x + s, -(z + s)); p.lineTo(x + s, -(z - s)); p.closePath(); shape.holes.push(p);
-    });
-    const geo = new THREE.ShapeGeometry(shape);
+    // floor = one grid mesh: holes cut out, smooth dish around every hole (visible mesh and physics trimesh are the same surface)
+    const holesW = (d.holes || []).map(h => this.W(h[0], h[1], DISH_RIM)), SH = HOLE_SIZE / 2, DR = DISH.flat + DISH.ramp + SH + 0.1;
+    const PAT = DISH.flat + DISH.ramp + SH + 0.06; // half size of the square patch that carries the dish (the rest of the floor stays flat and coarse)
+    const hY = (x, z) => { let y = 0; for (const [hx, hz] of holesW) { y += dishDepth(Math.max(Math.hypot(x - hx, z - hz) - SH, 0)); } return y; };
+    const hShade = (x, z) => { let m = 1; for (const [hx, hz] of holesW) { const dm = Math.max(Math.hypot(x - hx, z - hz) - SH, 0); if (dm < DISH.flat + DISH.ramp) m *= dishShade(dm, Math.atan2(z - hz, x - hx)); } return m; };
+    // grid(step): flat floor as a few big quads + a fine lattice (spacing `step`) inside each dish patch; holes cut out exactly (all coplanar at the patch borders)
+    const grid = (step, flat) => {
+      const G = { v: [], c: [], u: [], n: [], i: [], id: new Map(), edges: holesW.map(() => ({})) };
+      G.GV = (x, z) => { const k = x.toFixed(4) + '|' + z.toFixed(4); if (G.id.has(k)) return G.id.get(k); const y = flat ? 0 : hY(x, z), sh = Math.pow(hShade(x, z), 2.2), n = G.v.length / 3; G.v.push(x, y, z); G.c.push(sh, sh, sh); G.u.push(x, -z); G.n.push(0, 1, 0); G.id.set(k, n); return n; };
+      const quad = (x0, z0, x1, z1) => { if (x1 - x0 < 0.01 || z1 - z0 < 0.01) return; const a0 = G.GV(x0, z0), b0 = G.GV(x1, z0), c0 = G.GV(x1, z1), d0 = G.GV(x0, z1); G.i.push(a0, d0, c0, a0, c0, b0); };
+      const uniq = (arr, lo, hi) => [...new Set(arr.map(v => +Math.min(hi, Math.max(lo, v)).toFixed(4)))].sort((p, q) => p - q);
+      const cx = uniq([-hw, hw, ...holesW.flatMap(([x]) => [x - PAT, x + PAT])], -hw, hw), cz = uniq([zf, zn, ...holesW.flatMap(([, z]) => [z - PAT, z + PAT])], zf, zn);
+      const inPatch = (x, z) => holesW.findIndex(([hx, hz]) => Math.abs(x - hx) < PAT && Math.abs(z - hz) < PAT);
+      for (let i = 0; i < cx.length - 1; i++) for (let j = 0; j < cz.length - 1; j++) if (inPatch((cx[i] + cx[i + 1]) / 2, (cz[j] + cz[j + 1]) / 2) < 0) quad(cx[i], cz[j], cx[i + 1], cz[j + 1]);
+      const lat = (lo, hi, e0, e1) => { let a = [lo]; for (let k = 1; lo + k * step < hi - step * 0.3; k++) a.push(lo + k * step); a.push(hi); const tol = Math.min(0.12, step * 0.3); for (const e of [e0, e1]) { a = a.filter(v => Math.abs(v - e) > tol); a.push(e); } return uniq(a, lo, hi); };
+      holesW.forEach(([hx, hz], k) => {
+        const xs = lat(Math.max(hx - PAT, -hw), Math.min(hx + PAT, hw), hx - SH, hx + SH), zs = lat(Math.max(hz - PAT, zf), Math.min(hz + PAT, zn), hz - SH, hz + SH);
+        G.edges[k] = { xs, zs };
+        for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[j] + zs[j + 1]) / 2; if (Math.abs(mx - hx) < SH && Math.abs(mz - hz) < SH) continue; quad(xs[i], zs[j], xs[i + 1], zs[j + 1]); }
+      });
+      return G;
+    };
+    this.hY = hY; const vis = grid(0.25);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(vis.v, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(vis.c, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(vis.u, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(vis.n, 3)); geo.setIndex(vis.i);
     const ft = T.floorTexture(d.floor === 'dark' ? 'dark' : 'olive').clone(); ft.needsUpdate = true; ft.repeat.set(0.18, 0.18);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: ft }));
-    mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0; this.group.add(mesh);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: ft, vertexColors: true }));
+    mesh.position.y = 0; this.group.add(mesh);
     if (d.pinball) { // lighter ball-return strip at the near end, as in the video
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_W, 1.6), new THREE.MeshLambertMaterial({ color: 0x57782f }));
       strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.01, zn - 0.8); this.group.add(strip);
     }
     if (this.physics) {
-      // thick floor slab built from boxes that leave the hole cut-outs open (real 3D pits)
-      const xs = [-hw, hw], zs = [zf, zn];
-      this.holes0 = (d.holes || []).map(h => this.W(h[0], h[1]));
-      this.holes0.forEach(([x, z]) => { const s = HOLE_SIZE / 2; xs.push(x - s, x + s); zs.push(z - s, z + s); });
-      xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
-      // one triangle-mesh collider for the whole floor top (no seams -> no ghost collisions for fast balls), pit walls included
-      const verts = [], idx = [], vid = new Map();
+      this.holes0 = holesW;
+      // physics floor: flat trimesh with real pit walls (a fine dish trimesh made fast balls stutter); the dish itself acts as the slope force g*grad(h) on everything resting in it (see dishForce)
+      const ph = grid(1e6, true), verts = ph.v.slice(), idx = ph.i.slice(), vid = new Map();
       const V = (x, y, z) => { const k = x.toFixed(4) + '|' + y + '|' + z.toFixed(4); if (!vid.has(k)) { vid.set(k, verts.length / 3); verts.push(x, y, z); } return vid.get(k); };
-      const isHole = (cx, cz) => this.holes0.some(([x, z]) => Math.abs(cx - x) < HOLE_SIZE / 2 && Math.abs(cz - z) < HOLE_SIZE / 2);
-      for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
-        const w = xs[i + 1] - xs[i], l = zs[j + 1] - zs[j]; if (w < 0.01 || l < 0.01) continue;
-        const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (isHole(cx, cz)) continue;
-        const a = V(xs[i], 0, zs[j]), b = V(xs[i + 1], 0, zs[j]), c = V(xs[i + 1], 0, zs[j + 1]), d = V(xs[i], 0, zs[j + 1]);
-        idx.push(a, d, c, a, c, b);
-      }
-      this.holes0.forEach(([hx, hz]) => {
+      this.holes0.forEach(([hx, hz], hk) => {
         const sh = HOLE_SIZE / 2, D = FLOOR_DEPTH, C = [[hx - sh, hz - sh], [hx + sh, hz - sh], [hx + sh, hz + sh], [hx - sh, hz + sh]];
-        for (let k = 0; k < 4; k++) { const [x0, z0] = C[k], [x1, z1] = C[(k + 1) % 4]; const a = V(x0, 0, z0), b = V(x1, 0, z1), c = V(x1, -D, z1), d = V(x0, -D, z0); idx.push(a, b, c, a, c, d); }
+        const along = (arr, lo, hi) => arr.filter(v => v >= lo - 1e-4 && v <= hi + 1e-4);
+        for (let k = 0; k < 4; k++) { // walls follow every floor-edge vertex (the dish rim height varies slightly along the edge)
+          const [x0, z0] = C[k], [x1, z1] = C[(k + 1) % 4]; let pts;
+          if (Math.abs(z0 - z1) < 1e-6) { pts = along(ph.edges[hk].xs, Math.min(x0, x1), Math.max(x0, x1)).map(x => [x, z0]); if (x1 < x0) pts.reverse(); }
+          else { pts = along(ph.edges[hk].zs, Math.min(z0, z1), Math.max(z0, z1)).map(z => [x0, z]); if (z1 < z0) pts.reverse(); }
+          for (let q = 0; q < pts.length - 1; q++) { const [ax, az] = pts[q], [bx, bz] = pts[q + 1]; const a = ph.GV(ax, az), b = ph.GV(bx, bz), c = V(bx, -D, bz), d = V(ax, -D, az); idx.push(a, b, c, a, c, d); }
+        }
       });
       const tm = RAPIER.ColliderDesc.trimesh(new Float32Array(verts), new Uint32Array(idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED);
-      this.world.createCollider(tm.setFriction(0.6).setRestitution(0.3), this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
+      this.world.createCollider(tm.setFriction(0.4).setRestitution(0.3), this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed()));
       const pb = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -FLOOR_DEPTH - 0.5, (zf + zn) / 2));
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hw, 0.5, (zn - zf) / 2).setFriction(0.8).setRestitution(0.1), pb);
       if (d.outerGround) { // the board sits in a larger meadow: solid ground beside the board (video f246: the matrix ball rests there)
@@ -158,7 +179,8 @@ export class Stage {
   }
   holePit(h) {
     const s = HOLE_SIZE / 2, D = FLOOR_DEPTH, g = this.group;
-    const sides = [[0, -D / 2, -s, HOLE_SIZE, D, 0], [0, -D / 2, s, HOLE_SIZE, D, 0], [-s, -D / 2, 0, HOLE_SIZE, D, Math.PI / 2], [s, -D / 2, 0, HOLE_SIZE, D, Math.PI / 2]];
+    const wy = (DISH_RIM - D) / 2, wh = D + DISH_RIM; // walls start at the dish rim
+    const sides = [[0, wy, -s, HOLE_SIZE, wh, 0], [0, wy, s, HOLE_SIZE, wh, 0], [-s, wy, 0, HOLE_SIZE, wh, Math.PI / 2], [s, wy, 0, HOLE_SIZE, wh, Math.PI / 2]];
     sides.forEach(([dx, dy, dz, w, hgt, ry]) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), this.mat('pit'));
       m.position.set(h.x + dx, dy, h.z + dz); m.rotation.y = ry; g.add(m);
@@ -194,7 +216,9 @@ export class Stage {
     const col = this.def.env || 'L';
     const t = T.envTexture(col);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 70), new THREE.MeshBasicMaterial({ map: t }));
-    m.rotation.x = -Math.PI / 2; m.position.set(0, -0.03, (-44 + 26) / 2); m.renderOrder = -1;
+    m.rotation.x = -Math.PI / 2; m.renderOrder = -1;
+    // the photo-plane sits below the deepest point of the hole dishes (-0.5); it is scaled about the camera so the image stays pixel-aligned
+    const EY = DISH_RIM - 0.15, sc = (CAM_H - EY) / (CAM_H + 0.03); m.scale.setScalar(sc); m.position.set(0, EY, CAM_Z + ((-44 + 26) / 2 - CAM_Z) * sc);
     this.env = m; this.group.add(m);
   }
   // ---------- generic bodies ----------
@@ -218,7 +242,7 @@ export class Stage {
     const bd = (dyn ? RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.3).setAngularDamping(0.6).setCcdEnabled(true) : RAPIER.RigidBodyDesc.fixed())
       .setTranslation(x, y, z).setRotation(q);
     const body = this.world.createRigidBody(bd);
-    const cd = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setDensity(dens).setFriction(fric).setRestitution(rest); if (groups !== undefined) cd.setCollisionGroups(groups);
+    const cd = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setDensity(dens * DENS_BOX).setFriction(fric).setRestitution(rest); if (groups !== undefined) cd.setCollisionGroups(groups);
     this.world.createCollider(cd, body);
     const it = { body, mesh, kind, dyn, pick: dyn && pick, type: mat, size: [sx, sy, sz] };
     if (dyn) this.items.push(it);
@@ -286,7 +310,7 @@ export class Stage {
     if (!this.physics) return { mesh };
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setLinearDamping(bt.ld).setAngularDamping(bt.ad).setCcdEnabled(true));
     if (vel) body.setLinvel(vel, true);
-    this.world.createCollider(RAPIER.ColliderDesc.ball(bt.r).setDensity(bt.dens).setRestitution(bt.rest).setFriction(bt.fric), body);
+    this.world.createCollider(RAPIER.ColliderDesc.ball(bt.r).setDensity(bt.dens * DENS_BALL).setRestitution(bt.rest).setFriction(bt.fric).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min), body);
     const it = { body, mesh, kind: 'ball', type: kind, pick: true, dyn: true, r: bt.r, alive: true };
     this.items.push(it); return it;
   }
@@ -299,7 +323,7 @@ export class Stage {
     if (!this.physics) return;
     const bd = float ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.5).setAngularDamping(0.8).setCcdEnabled(true);
     const body = this.world.createRigidBody(bd.setTranslation(x, H, z));
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, SYc / 2, size / 2).setDensity(1.4).setFriction(0.5).setRestitution(0.4), body);
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, SYc / 2, size / 2).setDensity(1.4 * DENS_BOX).setFriction(0.5).setRestitution(0.4), body);
     const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, SYc, size], mats, half: size / 2 };
     if (!float) this.items.push(it); else (this.fixedCubes || (this.fixedCubes = [])).push(it);
     (this.cubes || (this.cubes = [])).push(it);
@@ -424,7 +448,7 @@ export class Stage {
     this.items.forEach(it => {
       if (it.kind !== 'ball' || !it.alive) return; const b = it.body, v = b.linvel(), p = b.translation(); const sp = Math.hypot(v.x, v.z);
       if (sp < 1e-3 || p.y > it.r + 0.2) return; const f = Math.max(0, sp - (it.rr || ROLL_RES) * dt) / sp;
-      b.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, true); const w = b.angvel(); b.setAngvel({ x: w.x * f, y: w.y, z: w.z * f }, true);
+      const nv = { x: v.x * f, y: v.y, z: v.z * f }; b.setLinvel(nv, true); const w = b.angvel(); b.setAngvel({ x: nv.z / it.r, y: w.y * f, z: -nv.x / it.r }, true); // spin follows the rolling condition (the engine clamps spin to ~47 rad/s, so friction cannot do it for fast balls)
     });
     this.animals.forEach(a => {
       if (a.track) {
@@ -450,6 +474,13 @@ export class Stage {
       const s = this.spawnQueue[i]; s.t -= dt;
       if (s.t <= 0) { s.n--; s.t += 0.11; const j = (this.rand() - 0.5) * 0.4; this.addBall(s.x + j, s.y, s.z + j * 0.5, 'white', { x: j * 2, y: 0, z: 0 }); if (s.n <= 0) this.spawnQueue.splice(i, 1); }
     }
+    // dish: on a slope the ground pulls a resting body downhill with g*grad(h) (exactly the tangential part of gravity); the floor collider itself stays flat
+    if (this.holes0 && this.holes0.length) this.items.forEach(it => {
+      if (!it.dyn || it.alive === false || it.body.isSleeping && it.body.isSleeping()) return; const p = it.body.translation(), hh = it.kind === 'ball' ? it.r : it.size[1] / 2;
+      if (p.y - hh > 0.3 || p.y < -0.2) return; const e = 0.05, H = this.hY;
+      const gx = (H(p.x + e, p.z) - H(p.x - e, p.z)) / (2 * e), gz = (H(p.x, p.z + e) - H(p.x, p.z - e)) / (2 * e); if (gx === 0 && gz === 0) return;
+      const v = it.body.linvel(); it.body.setLinvel({ x: v.x - GRAVITY * gx * dt, y: v.y, z: v.z - GRAVITY * gz * dt }, true);
+    });
     { const k = this.substeps || 1; this.world.timestep = dt / k; for (let i = 0; i < k; i++) this.world.step(); }
     if (this.shotUsed && !this.over) { this.ticks += dt * TICK_HZ; }
     this.checkHoles(); this.checkCubes();
@@ -457,7 +488,8 @@ export class Stage {
     for (const it of this.items) {
       if (it.pick === false && this.drops.some(d => !d.done && d.it === it)) continue;
       const t = it.body.translation(), r = it.body.rotation();
-      it.mesh.position.set(t.x, t.y, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+      const dy = this.hY && it.dyn && t.y > -0.2 && t.y - (it.kind === 'ball' ? it.r : it.size[1] / 2) < 0.3 ? this.hY(t.x, t.z) : 0; // drawn down in the dish
+      it.mesh.position.set(t.x, t.y + dy, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);
     }
     this.movers.forEach(m => { m.mesh.rotation.y = m.ang; });
     this.animals.forEach(a => { const t = a.body.translation(); a.g.position.set(t.x, 0, t.z); if (a.rot != null) a.g.rotation.y = a.rot; walkCycle(a.g, this.time + a.t, a.moving !== false); });

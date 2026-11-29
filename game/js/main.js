@@ -10,7 +10,7 @@ import * as T from './textures.js';
 
 const $ = id => document.getElementById(id);
 const ENV = { 1: 'L', 4: 'L', 7: 'L', 2: 'M', 5: 'M', 8: 'M', 3: 'R', 6: 'R', 9: 'R' };
-const MAX_PULL = 10, MIN_PULL = 0.9;
+const MAX_PULL = 10, MIN_PULL = 0.9, LAUNCH_EXP = 1.5;
 const CELL_X = 26, CELL_Z = 32.2, MENU_SCALE_Z = 0.72, MENU_PX = 4.9;
 const cellOff = id => { const i = (id - 1) % 3, j = Math.floor((id - 1) / 3); return new THREE.Vector3((i - 1) * CELL_X, 0, (j - 1) * CELL_Z); };
 
@@ -256,7 +256,7 @@ function buildLabels() {
 }
 function placeLabels() {
   const box = $('labels'); if (!box.children.length || mode === 'menu') return;
-  [...box.children].forEach(d => { const [x, y] = toScreen(new THREE.Vector3(+d.dataset.x, 0, +d.dataset.z)); d.style.left = (x / S) * S + 'px'; d.style.top = (y - 25 * S) + 'px'; });
+  [...box.children].forEach(d => { const [x, y] = toScreen(new THREE.Vector3(+d.dataset.x, WORLD.DISH_RIM, +d.dataset.z)); d.style.left = (x / S) * S + 'px'; d.style.top = (y - 25 * S) + 'px'; });
   placeCounter();
 }
 function placeCounter() { const c = $('counter'); if (c.style.display === 'none') return; const [x, y] = toScreen(new THREE.Vector3(0, 0, 13.6)); c.style.left = (x - 33 * S) + 'px'; c.style.top = (y - 17 * S) + 'px'; }
@@ -306,7 +306,7 @@ function updateDragVisual() {
   const len = pull.length();
   if (len < MIN_PULL) { clearArrow(); return; }
   if (!arrow) { arrow = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1, 4), new THREE.MeshBasicMaterial({ color: 0xa81010 })); scene.add(arrow); }
-  const dir = pull.clone().multiplyScalar(-1).normalize(), L = 1.5 + len * 0.55;
+  const dir = pull.clone().multiplyScalar(-1).normalize(), L = 1.5 + len * 0.9;
   arrow.scale.set(1, L, 0.45); arrow.position.copy(pos).addScaledVector(dir, L / 2 + 0.8); arrow.position.y = pos.y;
   arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 }
@@ -315,7 +315,7 @@ function release(e) {
   const { it, pull, origin } = drag; drag = null; clearArrow();
   it.body.collider(0).setSensor(false); it.body.setGravityScale(1, true);
   if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); return; }
-  const v = pull.clone().multiplyScalar(-WORLD.MAX_LAUNCH / MAX_PULL);
+  const v = pull.clone().setLength(WORLD.MAX_LAUNCH * Math.pow(pull.length() / MAX_PULL, LAUNCH_EXP)).multiplyScalar(-1); // speed = 120 u/s * (pull/10)^1.5 (video: 34 / ~100 / ~115 u/s at arrow lengths 7 / 8.1 / 11.5)
   it.body.setLinvel({ x: v.x, y: 0, z: v.z }, true); if (it.r) it.body.setAngvel({ x: v.z / it.r, y: 0, z: -v.x / it.r }, true); /* launched rolling (no initial slip) */ stage.shotUsed = true; stage.shotItem = it; stage.shotInfo = { pull: pull.length(), v: v.length(), dir: [v.x, v.z] };
 }
 canvas.addEventListener('pointerup', e => release(e));
