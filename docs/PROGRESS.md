@@ -105,3 +105,7 @@ Audit findings (video vs game) and what was done:
 - **Weight (16:20 user: 'objects are basically light'):** Round-10 increase reverted: gravity 60 -> 40 (P2 evidence: fall of balls from cubes / launch arcs), DENS_BALL 3 -> 1, DENS_BOX 6 -> 1 (boxes were 2x heavier relative to balls after Round 10). Launch speed law (120*(pull/10)^1.5) and rolling (0.35 u/s^2, damping 0) unchanged; slow-ball dish capture unchanged (4.2 u); rack replay spread score 0.33, unmoved 19/6/3/1 (video 18/12/10/2).
 - Tests: play.mjs 124/124 (adds marker checks per stage).
 - Local QA 104/104, mikire 952/0, play 124/124 on this build. Published 2026-11-29 17:12:19 JST (no multiplayer: nobody can be mid-battle; ranking is async, test API only in tests).
+
+## Round 11 live result (2026-11-29 17:12:19 JST, commit f00b867)
+- Live QA 104/104 (0 prod ranking requests); live 見切れ spot check 412x780 / 390x664 / 360x560 / 1280x720 x 17 langs: 272/0. Screenshots: shots/r11_final_pull.png, shots/r11_final_vs_video.png, docs/round11/.
+- Gaps: stage 1/9 dragged-object identity in the video is not unambiguous (cone tip positions only); launch direction for stage 5 is 'towards the marker' (video), others opposite; video stage-4 pull of 9.9 u gave ~34 u/s while the game gives 120*(p/10)^1.5 (Round-10 law kept); marker texture is a re-created glyph pattern; collider floor still flat with the dish as visual + slope force.
