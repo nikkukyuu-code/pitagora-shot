@@ -26,18 +26,18 @@ Engine: Rapier 3D, fixed step 1/60 s (the original ticked at 20 Hz, i.e. 0.05 s:
 | # | Quantity | Value | Evidence | Where |
 |---|----------|-------|----------|-------|
 | P1 | World scale | floor 17.9 × 33.5 units, 1 unit ≈ 17–25 px depending on depth; camera F=1300, pitch 40.68°, height 53.88, z 54.92 | hole-ICP pose tracking, ground-plane rectification | `cam`, `stages.js` px→world `W()` |
-| P2 | Gravity | 60 u/s² (Round 10; was 40) | fall of balls from cubes/launch arcs | `GRAVITY` |
+| P2 | Gravity | 40 u/s² (Round 11: back from the Round-10 value 60; objects are light) | fall of balls from cubes/launch arcs | `GRAVITY` |
 | P3 | Launch | one shot, speed 120·(pull/10)^1.5 (max 120 u/s; Round 10, was linear max 32), a launched ball starts **rolling** (spin = v/r) | blue-ball shot f3478 (stage 4): v≈32 u/s at −9° | `MAX_LAUNCH`, `release()` |
 | P4 | Rolling resistance | constant deceleration 0.35 u/s² (Round 10; was 2.6), ball linear/angular damping 0 (was 0.05 / 0.5–0.6), ball friction 0.05 with Min combine rule, spin re-set each step to the rolling condition | roll-out of the blue ball / white balls (linear speed decay) | `ROLL_RES`, `ld` |
-| P5 | Ball radii (units) | white/blue/dark 0.5, table 0.72, silver 0.85, big 1.0, matrix 1.75, giant 2.9; stage-1 giant matrix ball 2.4 (diameter 92 px at depth ≈ 78) | pixel size at known depth | `BALL_TYPES` |
-| P6 | Masses | Round 10: every density ×3 (balls) / ×6 (boxes, cubes); relative: white 1.0, **blue 4.0 (density)**, dark 2.6, silver 2.0 | the stage-4 rack break only reproduces (unmoved 18/11/9/9 balls at f3492/3500/3520/3540 vs video 18/12/10/2) when the shot ball is ≈4× denser than the rack balls | `BALL_TYPES.blue.dens` |
-| P7 | Restitution | white 0.55, blue 0.60, dark 0.40, big 0.5, matrix 0.45; **rack balls of stage 4: 0.9** (`ballRest`) | rack-break spread (sx 55–57 px vs 58–72 in the video) | `BALL_TYPES`, `def.ballRest` |
+| P5 | Ball radii (units) | white/blue/dark 0.5, table 0.72, silver 0.85, big 1.0, giant 2.9 (the black sphere is a non-physical pointer marker of radius 2.37, see P14) | pixel size at known depth | `BALL_TYPES` |
+| P6 | Masses | Round 11: densities back to the Round-9 values (the Round-10 ×3 / ×6 increase is reverted, objects are light); relative: white 1.0, **blue 4.0 (density)**, dark 2.6, silver 2.0 | the stage-4 rack break only reproduces (unmoved 18/11/9/9 balls at f3492/3500/3520/3540 vs video 18/12/10/2) when the shot ball is ≈4× denser than the rack balls | `BALL_TYPES.blue.dens` |
+| P7 | Restitution | white 0.55, blue 0.60, dark 0.40, big 0.5; **rack balls of stage 4: 0.9** (`ballRest`) | rack-break spread (sx 55–57 px vs 58–72 in the video) | `BALL_TYPES`, `def.ballRest` |
 | P8 | Friction | 0.5 balls, 0.6 floor | roll-out + spin transfer | `BALL_TYPES` |
 | P9 | Floor | one triangle-mesh collider incl. real pit walls (6 units deep), `FIX_INTERNAL_EDGES`; stage 1 has solid meadow strips beside the board (`outerGround`) | ghost bumps at box seams (vy spike +10 at 30 u/s) disappeared | `buildFloor` |
 | P10 | Pits | 4 kinds 1/3/10/15, 2.0 × 2.0 units; balls with r ≤ ~0.9 can fall in | video | `HOLE_SIZE` |
 | P11 | Spinners | kinematic, ω ≈ 6.3 rad/s, 2.5 s on / 2.5 s off, rest pose repeats every cycle (2.507 turns per on-phase), per-stage phase | per-frame angle tracking (stages 4/5/9) | `SPIN_*`, `def.spinPhase` |
 | P12 | Number cubes | axis-aligned (yaw 0) in stages 5 and 9; static; text bold upright | f2420 (stage 5), f4200–4600 (stage 9): the apparent slant is perspective only | `addCube` |
-| P13 | Stage 1 matrix ball | arrives from the camera side 3.47 s after the zoom-in starts (video f211–f217, diameter 190 → 76 px in 0.2 s), then rests on the meadow right of the stone ring; the player's first pull (f262–f276) throws it to the right, off the board | frames f205–f280 | `def.dropIn` |
+| P13 | (removed in Round 11) | The black patterned sphere that used to be a physical 'matrix ball' is only the pointer marker (P14). | | |
 | P14 | Pegs (stage 5) | 36 short capsules lying flat on the board, R = 0.25, measured yaw | f2420 | `S5_PEGS` |
 
 ## Final-state addendum (Rounds 6-9)
@@ -45,7 +45,7 @@ Engine: Rapier 3D, fixed step 1/60 s (the original ticked at 20 Hz, i.e. 0.05 s:
 |---|---|
 | Score feedback | No "+N" popup (not in the video). Score box digits flash red->grey->teal->white (`sflash`), the hole's number box flashes red/blank (`holeFlash`). |
 | Animals | Kinematic bodies following measured video tracks (`[frame, px, py]`, t = (frame - t0)/30). Tracks go through `smoothTrack` (retime to <= 0.6·vmax, cubic Hermite, tangents <= 0.7·vmax, zero at stops). Heading turns toward the motion direction (`rot0` = start heading), walk cycle only while moving. Decorative (non-physics) animation only in the stage 5 top strip (scripted triceratops timeline, cycle (3376-2314)/30 s). |
-| Matrix (dark) ball | Not on the board at start; drops in from the camera at the video time (`armDrop`); stage 4 at (452,404) lifted 0.5 u. |
+| Black sphere | Not an object. Non-physical pointer marker (`Stage.marker`): pops in at its rest spot at the video time, follows the pointer during a pull, vanishes on release. |
 | Stage 4 rack | White balls: restitution 0.9, linear/angular damping 0 (`ballRest`, `ballDamp`); blue ball density 4.0. |
 | Stage 1 | Stone slab (660,603) yaw 9 deg, per-face stone texture; raccoon idles until f548. |
 | Menu | Real 3D previews, each clipped to its green box by material clipping planes (`localClippingEnabled`); label panels dark translucent with white border, 20u text. |
@@ -54,3 +54,5 @@ Engine: Rapier 3D, fixed step 1/60 s (the original ticked at 20 Hz, i.e. 0.05 s:
 | Ranking safety | Tests only use `?rankapi=test` / `off`; never touch production ranking DBs. |
 | P10 | Hole dish (Round 10) | gentle dish around each hole: slope 0.176 (≈10°) constant for 2.0 u beyond the hole edge, fading to 0 at 3.7 u (dish radius ≈ 4.75 u from the hole centre), rim depth ≈ 0.5 u; baked shading within 1–2 grey levels of the video | video median background (r10_bg4*.png), slow-ball capture radius ≈ 4.1–4.4 u | `DISH`, `dishDepth`, `buildFloor` |
 | P11 | Dish physics | visible mesh = real dish (0.25 lattice); collider floor stays flat (a dense/dish trimesh made fast balls stutter) and the slope acts as the tangential gravity force g·∇h on everything resting in the dish; bodies are drawn lowered by the dish depth | step tests: no speed loss, ball capture as in the video | `world.js` dish force |
+| P14 | Pointer marker (Round 11) | black patterned sphere, radius 2.37 u (82 px diameter at px y 412), centre on the floor-resting height, depth-tested; pop-in from the camera side 213 → 82 px in 0.2 s (stage 4 f3448–3454); rest spot stage 1 (637,358) t 2.0 s, stage 4 (459.5,412) t 1.3 s, stage 5 (712,667) t 2.0 s, stage 9 (442,402) t 1.73 s, designed stages (452,330) t 1.5 s; follows the pointer on the plane at its centre height (stage 4 pull f3466–3477: 150 px = 9.9 u); dark-red cone (r 0.55, narrow tip at the dragged object, wide end at the sphere) only during the pull; sphere + cone vanish at release; the dragged object does not move during the pull; no collider, not an item, not pickable, not counted | frames f3440–3482 (stage 4), f205–285 (1), f2368–2445 (5), f4236–4300 (9) | `Stage.buildMarker`, `main.js` pointer handlers |
+| P15 | Pull direction | launch is opposite to the pull (stage 4 video: sphere up, ball flies down onto the rack); stage 5 (pinball lane) launches towards the marker (`launchToward`, video f2398–2440: cone up, ball flies up) | | `release()` |

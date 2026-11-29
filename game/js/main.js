@@ -287,35 +287,39 @@ canvas.addEventListener('pointerdown', e => {
   const it = pickItem(e); if (!it) return;
   canvas.setPointerCapture(e.pointerId);
   const p = it.body.translation(); const origin = new THREE.Vector3(p.x, p.y, p.z);
+  // the dragged object itself stays where it is (video: the real object does not move during the pull); the black sphere is the pointer marker
   const col = it.body.collider(0); col.setSensor(true); it.body.setGravityScale(0, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   drag = { it, origin, pull: new THREE.Vector3(), id: e.pointerId };
+  stage.markerDrag(origin.x, origin.z);
   e.preventDefault();
 });
 canvas.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
-  const P = planePoint(e, drag.origin.y); if (!P) return;
+  const P = planePoint(e, WORLD.MARKER_R); if (!P) return;
   const pull = P.sub(drag.origin); pull.y = 0; if (pull.length() > MAX_PULL) pull.setLength(MAX_PULL);
-  const it = drag.it, rr = (it.r || Math.max(...(it.size || [1])) / 2) + 0.1; // keep the dragged object inside the arena
-  const cx = Math.max(-stage.hw + rr, Math.min(stage.hw - rr, drag.origin.x + pull.x)), cz = Math.max(stage.zFar + rr, Math.min(stage.zNear - rr, drag.origin.z + pull.z));
+  const cx = Math.max(-stage.hw + 0.1, Math.min(stage.hw - 0.1, drag.origin.x + pull.x)), cz = Math.max(stage.zFar + 0.1, Math.min(stage.zNear - 0.1, drag.origin.z + pull.z));
   pull.set(cx - drag.origin.x, 0, cz - drag.origin.z);
   drag.pull.copy(pull); updateDragVisual();
 });
 function updateDragVisual() {
   const { it, origin, pull } = drag; const pos = origin.clone().add(pull);
-  it.body.setTranslation({ x: pos.x, y: pos.y, z: pos.z }, true); it.mesh.position.copy(pos);
+  it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  stage.markerDrag(pos.x, pos.z);
   const len = pull.length();
-  if (len < MIN_PULL) { clearArrow(); return; }
-  if (!arrow) { arrow = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1, 4), new THREE.MeshBasicMaterial({ color: 0xa81010 })); scene.add(arrow); }
-  const dir = pull.clone().multiplyScalar(-1).normalize(), L = 1.5 + len * 0.9;
-  arrow.scale.set(1, L, 0.45); arrow.position.copy(pos).addScaledVector(dir, L / 2 + 0.8); arrow.position.y = pos.y;
-  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  if (len < 0.5) { clearArrow(); return; }
+  // video: dark-red cone, narrow tip at the dragged object, wide end at the sphere; only while pulling
+  if (!arrow) { arrow = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1, 20), new THREE.MeshBasicMaterial({ color: 0x6e0a0a })); scene.add(arrow); }
+  const dir = pull.clone().normalize(); // from the object toward the marker; the cone apex (+y) points at the object
+  arrow.scale.set(1, len, 0.6); arrow.position.copy(origin).addScaledVector(dir, len / 2); arrow.position.y = origin.y;
+  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().multiplyScalar(-1));
 }
 function release(e) {
   if (!drag || (e && e.pointerId !== drag.id)) return;
   const { it, pull, origin } = drag; drag = null; clearArrow();
   it.body.collider(0).setSensor(false); it.body.setGravityScale(1, true);
-  if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); return; }
-  const v = pull.clone().setLength(WORLD.MAX_LAUNCH * Math.pow(pull.length() / MAX_PULL, LAUNCH_EXP)).multiplyScalar(-1); // speed = 120 u/s * (pull/10)^1.5 (video: 34 / ~100 / ~115 u/s at arrow lengths 7 / 8.1 / 11.5)
+  if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); stage.markerRest(); return; }
+  stage.markerHide(); // video: sphere and cone vanish at once on release
+  const v = pull.clone().setLength(WORLD.MAX_LAUNCH * Math.pow(pull.length() / MAX_PULL, LAUNCH_EXP)).multiplyScalar(stage.def.launchToward ? 1 : -1); // speed = 120 u/s * (pull/10)^1.5 (video: 34 / ~100 / ~115 u/s at arrow lengths 7 / 8.1 / 11.5)
   it.body.setLinvel({ x: v.x, y: 0, z: v.z }, true); if (it.r) it.body.setAngvel({ x: v.z / it.r, y: 0, z: -v.x / it.r }, true); /* launched rolling (no initial slip) */ stage.shotUsed = true; stage.shotItem = it; stage.shotInfo = { pull: pull.length(), v: v.length(), dir: [v.x, v.z] };
 }
 canvas.addEventListener('pointerup', e => release(e));

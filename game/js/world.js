@@ -4,7 +4,7 @@ import { px2w, FLOOR_W, FLOOR_L, F, DESIGN_W, DESIGN_H, CAM_H, CAM_Z } from './c
 import * as T from './textures.js';
 import { makeAnimal, walkCycle } from './models.js';
 
-export const GRAVITY = 60;                    // d/s^2 (tuned against the video's fall/roll timing)
+export const GRAVITY = 40;                    // d/s^2 (tuned against the video's fall/roll timing)
 export const MAX_LAUNCH = 120;                 // d/s, measured top shot speed ~30
 export const ROLL_RES = 0.35;                 // d/s^2 constant rolling-resistance deceleration, measured from the video (3.0 s roll-out of a 27 d/s shot)
 export const TICK_HZ = 20;                    // timer ticks per second (measured 20.05/s)
@@ -17,7 +17,8 @@ export function dishDepth(dm) { const R = DISH.flat + DISH.ramp; if (dm >= R) re
 export const DISH_RIM = dishDepth(0);
 // shading baked from the video: darker on the NW side of a dish, brighter on the SE side (ratio of floor brightness, sRGB)
 export function dishShade(dm, ang) { const R = DISH.flat + DISH.ramp; if (dm >= R) return 1; const f = dm <= 1.4 ? 1 : 0.5 * (1 + Math.cos(Math.PI * (dm - 1.4) / (R - 1.4))); return 1 + f * (0.10 * Math.cos(ang - Math.PI / 4) - 0.025); }
-export const DENS_BALL = 3, DENS_BOX = 6;                 // Round 10: all objects heavier (balls x3, boxes/stones/cubes x6); relative weights between kinds unchanged
+export const MARKER_R = 2.37;               // radius of the black pointer sphere (video: 82 px diameter at px y 412 = sphere resting on the floor)
+export const DENS_BALL = 1, DENS_BOX = 1;                 // Round 11: objects are light (video); the Round-10 x3/x6 increase is reverted (balls and boxes back to the Round-9 masses, relative weights unchanged)
 
 // Ball kinds: differ only by physical parameters (size, density, restitution, friction, damping) and colour.
 export const BALL_TYPES = {
@@ -27,7 +28,6 @@ export const BALL_TYPES = {
   silver: { r: 0.85, dens: 2.0, rest: 0.45, fric: 0.05, ld: 0, ad: 0, color: 0xa4a6a8, shin: 12, label: 'silver' },
   big:    { r: 1.0,  dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'big white' },
   table:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'table white' },
-  matrix: { r: 1.75, dens: 0.8, rest: 0.45, fric: 0.05, ld: 0, ad: 0, color: 0xffffff, shin: 30, label: 'matrix', tex: 'matrix' },
   giant:  { r: 2.9,  dens: 0.9, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf6f6f6, shin: 50, label: 'giant', tex: 'dimple' },
   pearl:  { r: 0.72, dens: 1.0, rest: 0.50, fric: 0.05, ld: 0, ad: 0, color: 0xf2f2f2, shin: 60, label: 'x' }
 };
@@ -86,8 +86,8 @@ export class Stage {
     (d.bars || []).forEach(b => this.addBar(b));
     (d.balls || []).forEach(b => this.addBallPx(b[0], b[1], b[2] || 'white'));
 
-    if (d.player) { const it = this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark'); if (d.player[2] === 'matrix' && d.playerDrop) this.armDrop(it, { t: d.playerDrop, lift: d.playerLift || 0 }); }
-    if (d.matrixAt) { const it = this.addBallPx(d.matrixAt[0], d.matrixAt[1], 'matrix'); this.armDrop(it, { t: d.playerDrop || 2.0 }); }
+    if (d.player) this.addBallPx(d.player[0], d.player[1], d.player[2] || 'dark');
+    this.buildMarker();
     (d.cubes || []).forEach(c => this.addCube(c));
     (d.animals || []).forEach(a => this.addAnimal(a));
     if (d.cubeStyle === 'float') this.addCubeShadows();
@@ -290,11 +290,26 @@ export class Stage {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: col })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); g.add(m);
     });
   }
-  // the matrix ball is not on the board at the start: it arrives from the camera side (video: diameter ~190 px -> rest in 0.2 s)
-  armDrop(it, cfg) {
-    if (!this.physics || !it || !it.body) return;
-    const p = it.body.translation(); it.body.setEnabled(false); it.pick = false; it.mesh.visible = false;
-    this.drops.push(Object.assign({ it, fx: p.x, fy: p.y + (cfg.lift || 0), fz: p.z, dur: 0.23, near: 0.55 }, cfg));
+  // The black patterned sphere is NOT an object: it is the pointer marker of the pull (video, all played stages). It pops in from the camera side
+  // (diameter ~2.6x -> 1x in 0.2 s) at a rest spot, follows the pull of the player, and vanishes on release. No collider, never launched, never counted.
+  buildMarker() {
+    if (!this.physics) return; const d = this.def, R = MARKER_R, px = d.marker || [452, 330];
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), new THREE.MeshLambertMaterial({ map: T.matrixTexture(), color: 0xe0e0e0 }));
+    mesh.rotation.x = 0.5; mesh.visible = false; mesh.renderOrder = 5; this.group.add(mesh); // pole tilted towards the camera as in the video
+    const [x, z] = this.W(px[0], px[1], R);
+    this.marker = { mesh, x, z, rx: x, rz: z, t: d.markerT || 1.5, state: 'wait', t0: 0, dur: 0.23, near: 0.55 };
+  }
+  markerDrag(x, z) { const m = this.marker; if (!m || m.state === 'gone') return; m.state = 'drag'; m.x = x; m.z = z; m.mesh.visible = true; m.mesh.position.set(x, MARKER_R, z); }
+  markerRest() { const m = this.marker; if (!m || m.state === 'gone') return; m.state = 'rest'; m.x = m.rx; m.z = m.rz; m.mesh.visible = true; m.mesh.position.set(m.rx, MARKER_R, m.rz); }
+  markerHide() { const m = this.marker; if (!m) return; m.state = 'gone'; m.mesh.visible = false; }
+  updateMarker() {
+    const m = this.marker; if (!m) return;
+    if (m.state === 'wait' && this.time >= m.t) { m.state = 'pop'; m.t0 = this.time; }
+    if (m.state === 'pop') {
+      const k = Math.min(1, (this.time - m.t0) / m.dur), e = (1 - k) * (1 - k), c = [0.075, CAM_H, CAM_Z], f = m.near * e, y = MARKER_R;
+      m.mesh.visible = true; m.mesh.position.set(m.rx + (c[0] - m.rx) * f, y + (c[1] - y) * f, m.rz + (c[2] - m.rz) * f);
+      if (k >= 1) { m.state = 'rest'; m.mesh.position.set(m.rx, y, m.rz); }
+    }
   }
   addBallPx(px, py, kind) {
     const bt = BALL_TYPES[kind] || BALL_TYPES.white; const [x, z] = this.W(px, py, bt.r);
@@ -393,9 +408,6 @@ export class Stage {
     this.addBox({ x: px, y: cw[1] / 2, z: pz, sx: cw[0], sy: cw[1], sz: cw[2], ry: cw[3] * Math.PI / 180, mat: 'beige', dyn: false });
     const SL = d.slabSize || [5.4, 6, 2.6]; const [sx2, sz2] = this.W(d.slab[0], d.slab[1], SL[1] / 2);
     this.addBox({ x: sx2, y: SL[1] / 2, z: sz2, sx: SL[0], sy: SL[1], sz: SL[2], ry: (d.slabYaw || 0) * Math.PI / 180, mat: 'stone', rep: d.slabRep, faceTex: d.slabTex, dyn: true, dens: 1.4, rest: 0.15, fric: 0.7 });
-    { const R = (d.dropIn && d.dropIn.r) || BALL_TYPES.matrix.r, [bx, bz] = this.W(d.pedestalBall[0], d.pedestalBall[1], R); const it = R === BALL_TYPES.matrix.r ? this.addBall(bx, R, bz, 'matrix') : this.addBallAt(bx, R, bz, 'matrix', R);
-      // the matrix ball arrives from the camera side (video f211-f217: diameter 190 -> 76 px in 0.2 s) and then rests on the ground
-      if (d.dropIn) this.armDrop(it, d.dropIn); }
   }
   addBallAt(x, y, z, kind, r) {
     const bt = Object.assign({}, BALL_TYPES[kind]); if (r) bt.r = r; const key = kind + '_' + r; BALL_TYPES[key] = bt;
@@ -429,14 +441,7 @@ export class Stage {
     if (!this.physics) return;
     this.time += dt;
     const spin = this.spinOn(this.time + (this.def.spinPhase || 0));
-    for (const d of this.drops) {
-      if (d.done) continue; const m = d.it.mesh;
-      if (this.time >= d.t) {
-        const k = Math.min(1, (this.time - d.t) / d.dur), e = (1 - k) * (1 - k), c = d.cam || [0.075, 53.883, 54.923], f = d.near * e;
-        m.visible = true; m.position.set(d.fx + (c[0] - d.fx) * f, d.fy + (c[1] - d.fy) * f, d.fz + (c[2] - d.fz) * f);
-        if (k >= 1) { d.done = true; d.it.body.setTranslation({ x: d.fx, y: d.fy, z: d.fz }, true); d.it.body.setEnabled(true); d.it.pick = true; }
-      }
-    }
+    this.updateMarker();
     { const ph = (this.time + (this.def.spinPhase || 0)) % SPIN_PERIOD;
       this.movers.forEach(m => {
         const on = ph < SPIN_ON; m.ang = m.ang0 + (on ? SPIN_OMEGA * ph * (m.dir || 1) : 0);
@@ -486,7 +491,6 @@ export class Stage {
     this.checkHoles(); this.checkCubes();
     // mesh sync
     for (const it of this.items) {
-      if (it.pick === false && this.drops.some(d => !d.done && d.it === it)) continue;
       const t = it.body.translation(), r = it.body.rotation();
       const dy = this.hY && it.dyn && t.y > -0.2 && t.y - (it.kind === 'ball' ? it.r : it.size[1] / 2) < 0.3 ? this.hY(t.x, t.z) : 0; // drawn down in the dish
       it.mesh.position.set(t.x, t.y + dy, t.z); it.mesh.quaternion.set(r.x, r.y, r.z, r.w);

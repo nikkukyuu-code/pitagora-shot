@@ -69,11 +69,11 @@ export function numberTexture(n, red) {
 export function matrixTexture() {
   if (cache.matrix) return cache.matrix;
   const c = canvas(512, 256), x = c.getContext('2d');
-  x.fillStyle = '#050505'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = '#1a1a1a'; x.fillRect(0, 0, 512, 256); // video: grey-white glyph rows on dark grey, denser towards the pole
   const r = rng(11), chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789ｱｲｳｴｵﾅﾆﾇﾈ';
-  x.fillStyle = '#f2f2f2'; x.font = 'bold 22px monospace';
-  for (let row = 0; row < 11; row++) for (let col = 0; col < 24; col++) {
-    if (r() < 0.62) x.fillText(chars[(r() * chars.length) | 0], col * 21 + (row % 2) * 8, row * 23 + 20);
+  x.fillStyle = '#f0f0f0'; x.font = 'bold 17px monospace';
+  for (let row = 0; row < 14; row++) for (let col = 0; col < 28; col++) {
+    if (r() < 0.75) x.fillText(chars[(r() * chars.length) | 0], col * 18 + (row % 2) * 8, row * 19 + 16);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return cache.matrix = t;
 }
