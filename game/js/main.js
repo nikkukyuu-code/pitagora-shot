@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import * as WORLD from './world.js';
+import * as WORLD from './world.js?v=r291827';
 import { STAGES } from './stages.js';
 import * as C from './camera.js';
 import { LANGS, t, setLang, getLang, detectLang } from './i18n.js';
@@ -286,6 +286,7 @@ function planePoint(e, y) {
 canvas.addEventListener('pointerdown', e => {
   const it = pickItem(e); if (!it) return;
   canvas.setPointerCapture(e.pointerId);
+  stage.wake(it); // scenery (pillars, planks, bars, pads, stones...) becomes a real dynamic body when taken
   const p = it.body.translation(); const origin = new THREE.Vector3(p.x, p.y, p.z);
   // the dragged object itself stays where it is (video: the real object does not move during the pull); the black sphere is the pointer marker
   const col = it.body.collider(0); col.setSensor(true); it.body.setGravityScale(0, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); it.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -317,8 +318,8 @@ function release(e) {
   if (!drag || (e && e.pointerId !== drag.id)) return;
   const { it, pull, origin } = drag; drag = null; clearArrow();
   it.body.collider(0).setSensor(false); it.body.setGravityScale(1, true);
-  if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); stage.markerRest(); return; }
-  stage.markerHide(); // video: sphere and cone vanish at once on release
+  if (pull.length() < MIN_PULL) { it.body.setTranslation({ x: origin.x, y: origin.y, z: origin.z }, true); it.body.setLinvel({ x: 0, y: 0, z: 0 }, true); stage.relatch(it); stage.markerRest(); return; }
+  stage.wakeLinked(it); stage.markerHide(); // video: sphere and cone vanish at once on release
   const v = pull.clone().setLength(WORLD.MAX_LAUNCH * Math.pow(pull.length() / MAX_PULL, LAUNCH_EXP)).multiplyScalar(stage.def.launchToward ? 1 : -1); // speed = 120 u/s * (pull/10)^1.5 (video: 34 / ~100 / ~115 u/s at arrow lengths 7 / 8.1 / 11.5)
   it.body.setLinvel({ x: v.x, y: 0, z: v.z }, true); if (it.r) it.body.setAngvel({ x: v.z / it.r, y: 0, z: -v.x / it.r }, true); /* launched rolling (no initial slip) */ stage.shotUsed = true; stage.shotItem = it; stage.shotInfo = { pull: pull.length(), v: v.length(), dir: [v.x, v.z] };
 }

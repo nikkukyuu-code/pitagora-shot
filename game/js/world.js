@@ -91,6 +91,7 @@ export class Stage {
     (d.cubes || []).forEach(c => this.addCube(c));
     (d.animals || []).forEach(a => this.addAnimal(a));
     if (d.cubeStyle === 'float') this.addCubeShadows();
+    if (this.physics) this.holdAll();
   }
   // ---------- static scenery ----------
   mat(name) {
@@ -244,8 +245,10 @@ export class Stage {
     const body = this.world.createRigidBody(bd);
     const cd = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setDensity(dens * DENS_BOX).setFriction(fric).setRestitution(rest); if (groups !== undefined) cd.setCollisionGroups(groups);
     this.world.createCollider(cd, body);
-    const it = { body, mesh, kind, dyn, pick: dyn && pick, type: mat, size: [sx, sy, sz] };
-    if (dyn) this.items.push(it);
+    // every box-like object is launchable: scenery that is fixed at rest ('latent') turns into a dynamic body only when the player takes it (see wake())
+    const it = { body, mesh, kind, dyn, pick, latent: !dyn, type: mat, size: [sx, sy, sz], dens: dens * DENS_BOX };
+    if (o.nopick) it.pick = false;
+    this.items.push(it);
     return it;
   }
   addBlock(b) {
@@ -267,12 +270,14 @@ export class Stage {
       ? (() => { const side = this.mat(mat === 'rod' ? 'rodside' : 'barside'), top = this.mat(mat === 'rod' ? 'ring' : 'cream'); return [side, side, top, side, side, side]; })()
       : this.mat(mat);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), mats); mesh.position.set(x, hh / 2, z); this.group.add(mesh);
-    const rec = { mesh, ang0: ang * Math.PI / 180, ang: ang * Math.PI / 180, x, z, hh, kind: 'bar' };
+    const rec = { mesh, ang0: ang * Math.PI / 180, ang: ang * Math.PI / 180, x, z, hh, len, kind: 'bar' };
     mesh.rotation.y = rec.ang;
     if (this.physics) {
       const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, hh / 2, z));
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(len / 2, hh / 2, th / 2).setFriction(0.3).setRestitution(0.6), body);
       rec.body = body; body.setNextKinematicRotation({ x: 0, y: Math.sin(rec.ang / 2), z: 0, w: Math.cos(rec.ang / 2) });
+      rec.item = { body, mesh, kind: 'bar', dyn: false, latent: true, mover: rec, pick: true, type: 'bar', size: [len, hh, th], dens: DENS_BOX };
+      this.items.push(rec.item);
     }
     this.movers.push(rec); return rec;
   }
@@ -339,8 +344,8 @@ export class Stage {
     const bd = float ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic().setLinearDamping(0.5).setAngularDamping(0.8).setCcdEnabled(true);
     const body = this.world.createRigidBody(bd.setTranslation(x, H, z));
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, SYc / 2, size / 2).setDensity(1.4 * DENS_BOX).setFriction(0.5).setRestitution(0.4), body);
-    const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: !float, dyn: !float, size: [size, SYc, size], mats, half: size / 2 };
-    if (!float) this.items.push(it); else (this.fixedCubes || (this.fixedCubes = [])).push(it);
+    const it = { body, mesh, px: [px, py], float, kind: 'cube', n, hit: false, pick: true, latent: float, dyn: !float, size: [size, SYc, size], mats, half: size / 2 };
+    this.items.push(it); if (float) (this.fixedCubes || (this.fixedCubes = [])).push(it);
     (this.cubes || (this.cubes = [])).push(it);
   }
   addCubeShadows() {
@@ -397,8 +402,9 @@ export class Stage {
     const tb = d.table, cs = tb.top.map(p => this.W(p[0], p[1], tb.H));
     const tx = cs.reduce((s, p) => s + p[0], 0) / 4, tz = cs.reduce((s, p) => s + p[1], 0) / 4;
     const tw = Math.abs(cs[1][0] - cs[0][0]), tl = Math.abs(cs[2][1] - cs[0][1]);
-    this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.6 });
-    this.addBox({ x: tx + 0.2, y: (tb.H - 0.4) / 2, z: tz + tl / 2 - 0.2, sx: 1.2, sy: tb.H - 0.4, sz: 1.2, mat: 'dwood', dyn: false });
+    const tableTop = this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.6 });
+    const tableLeg = this.addBox({ x: tx + 0.2, y: (tb.H - 0.4) / 2, z: tz + tl / 2 - 0.2, sx: 1.2, sy: tb.H - 0.4, sz: 1.2, mat: 'dwood', dyn: false });
+    if (tableTop && tableLeg) tableLeg.wakeWith = [tableTop]; // the pillar carries the table: taking the pillar frees the top (and the balls on it) too
     d.tableBalls.forEach(b => { const [bx, bz] = this.W(b[0], b[1], tb.H + 0.8); this.addBallAt(bx, tb.H + 0.6, bz, b[2] === 'dark' ? 'dark' : 'table', 0.55); });
     // table balls sit on the table top
     this.tableTop = tb.H;
@@ -429,9 +435,10 @@ export class Stage {
       const geo = new THREE.CapsuleGeometry(R, Math.max(0.1, len - 2 * R), 3, 10); geo.rotateZ(Math.PI / 2);
       const m = new THREE.Mesh(geo, this.mat('white')); m.position.set(x, R, z); m.rotation.y = yaw; g.add(m);
       if (this.physics) {
-        const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, R, z));
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, Math.PI / 2, 'YXZ'));
-        this.world.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (len - 2 * R) / 2), R).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setRestitution(0.6).setFriction(0.2), b);
+        const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, R, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }));
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)); // capsule axis y -> x, then the body yaw
+        this.world.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.05, (len - 2 * R) / 2), R).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setDensity(DENS_BOX).setRestitution(0.6).setFriction(0.2), b);
+        this.items.push({ body: b, mesh: m, kind: 'peg', dyn: false, latent: true, pick: true, type: 'peg', size: [len, R * 2, R * 2], dens: DENS_BOX });
       }
     });
   }
@@ -442,9 +449,12 @@ export class Stage {
     this.time += dt;
     const spin = this.spinOn(this.time + (this.def.spinPhase || 0));
     this.updateMarker();
-    { const ph = (this.time + (this.def.spinPhase || 0)) % SPIN_PERIOD;
+    if (this.shotUsed && this.shotTime == null) this.shotTime = this.time;
+    { const ph0 = (this.time + (this.def.spinPhase || 0)) % SPIN_PERIOD;
       this.movers.forEach(m => {
-        const on = ph < SPIN_ON; m.ang = m.ang0 + (on ? SPIN_OMEGA * ph * (m.dir || 1) : 0);
+        // a bar whose sweep would hit a resting object waits at its rest pose until the shot, then starts its schedule from the beginning (nothing is pushed before the player acts)
+        const gated = m.gate && this.shotTime == null, ph = m.gate && this.shotTime != null ? (this.time - this.shotTime + (this.def.spinPhase || 0)) % SPIN_PERIOD : ph0;
+        const on = !gated && ph < SPIN_ON; m.ang = m.ang0 + (on ? SPIN_OMEGA * ph * (m.dir || 1) : 0);
         const q = { x: 0, y: Math.sin(m.ang / 2), z: 0, w: Math.cos(m.ang / 2) };
         if (m.wasOn && !on) m.body.setRotation(q, true); else m.body.setNextKinematicRotation(q); // the snap back is a teleport (no velocity)
         m.wasOn = on;
@@ -538,6 +548,29 @@ export class Stage {
     }
   }
   ballCount() { return this.items.filter(i => i.kind === 'ball' && i.alive && i.type === 'white').length; }
+  // a latent (fixed) object becomes a real dynamic body when the player takes it; spinner bars stop their scripted spin for good
+  wake(it) {
+    if (!it.latent || !it.body) return; it.wasLatent = true; it.latent = false; it.dyn = true; const b = it.body;
+    b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setLinearDamping(it.kind === 'bar' ? 0.3 : 0.3); b.setAngularDamping(0.6); b.enableCcd(true);
+    if (it.mover) { it.mover.stopped = true; this.movers = this.movers.filter(m => m !== it.mover); }
+  }
+  // at the moment of the shot the things the object was carrying (the table top on its pillar) are freed as well
+  wakeLinked(it) { if (it.wakeWith) it.wakeWith.forEach(o => { this.wake(o); o.wasLatent = false; }); }
+  // the player let go of a taken object without shooting: it goes back to being scenery (bars resume their spin)
+  relatch(it) {
+    if (!it.wasLatent) return; it.wasLatent = false; it.latent = true; it.dyn = false; const b = it.body;
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    if (it.mover) { b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); it.mover.stopped = false; if (!this.movers.includes(it.mover)) this.movers.push(it.mover); }
+    else b.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+  }
+  // dynamic bodies sit exactly at their designed rest pose until something hits them (no settling, no sliding into the dish before the shot)
+  holdAll() {
+    const hold = this.items.filter(it => it.dyn && it.body && it.kind !== 'bar');
+    // the engine wakes every new body on its first step, so do that step now and put everything back exactly where it was designed
+    const g = this.world.gravity; this.world.gravity = { x: 0, y: 0, z: 0 }; this.world.step(); this.world.gravity = g;
+    this.movers.forEach(m => { m.gate = hold.some(it => { const t = it.body.translation(), r = it.kind === 'ball' ? it.r : Math.max(...it.size) / 2; return Math.hypot(t.x - m.x, t.z - m.z) < m.len / 2 + r + 0.05; }); });
+    hold.forEach(it => { it.body.setLinvel({ x: 0, y: 0, z: 0 }, false); it.body.setAngvel({ x: 0, y: 0, z: 0 }, false); it.body.sleep(); });
+  }
   pickables() { return this.items.filter(i => i.pick && i.body); }
   dispose() {
     if (this.world) { this.world.free(); this.world = null; }
