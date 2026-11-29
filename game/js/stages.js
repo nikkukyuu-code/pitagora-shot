@@ -30,7 +30,7 @@ export const STAGES = {
     shotHint: [652, 484]
   },
   4: { // 28-ball rack with four spinning paddles (video: clear 300 / 900 ticks)
-    clear: 300, time: 900, holes: HOLES, floor: 'olive', ballRest: { white: 0.9 },
+    clear: 300, time: 900, holes: HOLES, floor: 'olive', ballRest: { white: 0.9 }, ballDamp: { white: [0, 0] },
     balls: [...S4_RACK.map(p => [p[0], p[1]]), [422,383,'blue'], [455,383,'blue'], [491,383,'dark']],
     bars: [[308,636,3.9,23],[412,638,3.9,27],[492,640,3.9,27],[590,634,3.9,23]], spinPhase: 3.40,
     barStyle: 'cream',
@@ -44,9 +44,9 @@ export const STAGES = {
     cubes: [[390,266,2],[467,386,3],[545,392,4],[346,397,5],[517,578,10],[368,580,7]],
     bars: [[423,327,3.55,0,'wood'],[354,306,4.6,26,'grey'],[501,305,3.7,0,'wood'],[561,307,4.2,29,'grey'],[506,497,2.2,0,'wood'],[271,570,2.4,0,'dark'],[386,540,2.4,0,'dark'],[306,641,4.0,22,'grey'],[391,641,4.4,22,'grey'],[484,643,4.6,24,'grey'],[568,644,4.0,24,'grey']], spinPhase: 1.85,
     player: [635, 662, 'silver'], matrixAt: [600, 326], playerDrop: 2.0,
-    animals: [{ kind: 'trike', px: [433, 511], path: [[0, 0]], speed: 1.0, t0: 2314, // video f2340-f3250: both dinosaurs stand still until ~f2800, then the lower one runs up the middle
+    animals: [{ kind: 'trike', px: [433, 511], path: [[0, 0]], speed: 1.0, t0: 2314, rot0: -0.8, vmax: 5, scale: 1.1, // video f2340-f3250: both dinosaurs stand still until ~f2800, then the lower one runs up the middle
                 track: [[2314,433,511],[2800,433,511],[2880,436,420],[2940,466,323],[3000,463,320],[3060,438,313],[3120,442,325],[3180,451,356],[3250,446,372]] },
-              { kind: 'raptor', px: [451, 305], path: [[0, 0]], speed: 1.4, t0: 2314, track: [[2314,451,305],[3000,451,305],[3030,500,330],[3060,553,374],[3120,558,380],[3180,490,380],[3250,470,370]] }],
+              { kind: 'trike', px: [455, 313], path: [[0, 0]], speed: 1.4, t0: 2314, rot0: 1.25, vmax: 5, scale: 0.95, track: [[2314,455,313],[3000,455,313],[3030,500,330],[3060,553,374],[3120,558,380],[3180,490,380],[3250,470,370]] }],
     counter: [449, 607]
   },
   9: { // floating number cubes, big white balls, three spinning paddles (clear 1300 / 1800)
@@ -57,8 +57,8 @@ export const STAGES = {
     pads: [[445,320],[401,389],[523,393],[345,395],[555,425],[558,564],[350,593],[453,538],[569,427]],
     crate: [483, 495],
     bars: [[296,646,6.0,87,'cream'],[444,618,9.5,86.5,'cream'],[572,634,7.2,85,'cream']], spinPhase: 4.45,
-    animals: [{ kind: 'cat', px: [408, 497], path: [[0, 0]], speed: 1.2, t0: 4188, // raccoon (video f4260-f5100): idles, then dashes between the left and right lower board and up the left side
-      track: [[4188,408,497],[4310,408,497],[4320,386,485],[4340,385,523],[4380,379,546],[4400,380,560],[4420,555,584],[4500,580,590],[4520,584,600],[4540,372,552],[4560,376,430],[4580,370,356],[4620,373,324],[4700,509,321],[4720,471,314],[4800,459,302],[4900,448,306],[4960,423,298],[5100,388,308]] },
+    animals: [{ kind: 'cat', px: [408, 497], path: [[0, 0]], speed: 1.2, t0: 4188, vmax: 6, // raccoon (video f4260-f5100): idles, then dashes between the left and right lower board and up the left side
+      track: [[4188,408,497],[4310,408,497],[4325,386,485],[4345,385,523],[4380,379,546],[4430,555,584],[4500,580,590],[4545,372,552],[4585,370,356],[4630,373,324],[4720,471,314],[4800,459,302],[4960,423,298]] },
               { kind: 'armadillo', px: [430, 120], path: [[-3, -15], [3, -15]], speed: 1.0 }]
   }
 };

@@ -27,6 +27,17 @@ const ballGeo = new THREE.SphereGeometry(1, 28, 18);
 
 export async function initPhysics() { await RAPIER.init(); return RAPIER; }
 
+// keyframes [t, x, z] -> retimed so no segment is faster than vmax (world units/s), plus Hermite tangents [.., vx, vz] (zero at the ends and at stops)
+function smoothTrack(K, vmax) {
+  const T = K.map(k => k.slice()); for (let i = 1; i < T.length; i++) { const d = Math.hypot(T[i][1] - T[i - 1][1], T[i][2] - T[i - 1][2]); const dtMin = d / (vmax * 0.6); if (T[i][0] - T[i - 1][0] < dtMin) T[i][0] = T[i - 1][0] + dtMin; }
+  for (let i = 0; i < T.length; i++) {
+    if (i === 0 || i === T.length - 1) { T[i][3] = 0; T[i][4] = 0; continue; }
+    const p = T[i - 1], n = T[i + 1], dt = n[0] - p[0];
+    const still = Math.hypot(T[i][1] - p[1], T[i][2] - p[2]) < 1e-6 || Math.hypot(n[1] - T[i][1], n[2] - T[i][2]) < 1e-6;
+    let vx = still || dt <= 0 ? 0 : (n[1] - p[1]) / dt, vz = still || dt <= 0 ? 0 : (n[2] - p[2]) / dt; const sp = Math.hypot(vx, vz), cap = vmax * 0.7; if (sp > cap) { vx *= cap / sp; vz *= cap / sp; } T[i][3] = vx; T[i][4] = vz;
+  }
+  return T;
+}
 export class Stage {
   constructor(id, def, opt = {}) {
     this.id = id; this.def = def; this.physics = opt.physics !== false;
@@ -267,6 +278,7 @@ export class Stage {
   }
   addBall(x, y, z, kind, vel) {
     const bt = Object.assign({}, BALL_TYPES[kind] || BALL_TYPES.white); if (this.def.ballRest && this.def.ballRest[kind] != null) bt.rest = this.def.ballRest[kind];
+    if (this.def.ballDamp && this.def.ballDamp[kind]) { bt.ld = this.def.ballDamp[kind][0]; bt.ad = this.def.ballDamp[kind][1]; }
     const mat = new THREE.MeshPhongMaterial({ color: bt.color, shininess: bt.shin, specular: 0x888888 });
     if (bt.tex === 'matrix') mat.map = T.matrixTexture();
     if (bt.tex === 'dimple') mat.map = T.dimpleTexture();
@@ -303,11 +315,11 @@ export class Stage {
     });
   }
   addAnimal(a) {
-    const g = makeAnimal(a.kind); this.group.add(g);
+    const g = makeAnimal(a.kind); this.group.add(g); if (a.scale) { g.scale.multiplyScalar(a.scale); g.userData.hw *= a.scale; g.userData.hl *= a.scale; g.userData.hh *= a.scale; }
     const path = a.path.slice(); const [sx, sz] = this.W(a.px[0], a.px[1]);
     const rec = { g, path, i: 0, x: sx, z: sz, speed: a.speed, t: this.rand() * 5, ud: g.userData, kind: 'animal', moving: true };
     if (a.track) { // measured video track: [frame, px, py] keyframes, t0 = frame of play start; the kinematic body follows it (idle before the first key)
-      rec.track = a.track.map(([f, x, y]) => { const [wx, wz] = this.W(x, y, 0.4); return [(f - a.t0) / 30, wx, wz]; }); rec.x = rec.track[0][1]; rec.z = rec.track[0][2]; rec.t = 0; g.position.set(rec.x, 0, rec.z);
+      rec.track = smoothTrack(a.track.map(([f, x, y]) => { const [wx, wz] = this.W(x, y, 0.4); return [(f - a.t0) / 30, wx, wz]; }), a.vmax || 7); rec.x = rec.track[0][1]; rec.z = rec.track[0][2]; rec.t = 0; if (a.rot0 != null) rec.rot = a.rot0; g.position.set(rec.x, 0, rec.z);
     }
     g.position.set(sx, 0, sz);
     if (this.physics) {
@@ -417,9 +429,12 @@ export class Stage {
     this.animals.forEach(a => {
       if (a.track) {
         const T = a.track, tt = this.time; let k = 0; while (k < T.length - 1 && tt > T[k + 1][0]) k++;
-        const A = T[k], B = T[Math.min(k + 1, T.length - 1)]; const u = B[0] > A[0] ? Math.min(1, Math.max(0, (tt - A[0]) / (B[0] - A[0]))) : 1;
-        const nx = A[1] + (B[1] - A[1]) * u, nz = A[2] + (B[2] - A[2]) * u, dx = nx - a.x, dz = nz - a.z;
-        a.moving = Math.hypot(dx, dz) > 0.002; if (Math.hypot(dx, dz) > 0.004) a.rot = Math.atan2(-dx, -dz);
+        const A = T[k], B = T[Math.min(k + 1, T.length - 1)]; const h = B[0] - A[0], u = h > 0 ? Math.min(1, Math.max(0, (tt - A[0]) / h)) : 1;
+        // cubic Hermite through the keyframes (tangents from the neighbours): smooth, no corners
+        const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+        const nx = h00 * A[1] + h10 * h * A[3] + h01 * B[1] + h11 * h * B[3], nz = h00 * A[2] + h10 * h * A[4] + h01 * B[2] + h11 * h * B[4], dx = nx - a.x, dz = nz - a.z;
+        a.moving = Math.hypot(dx, dz) / dt > 0.15;
+        if (Math.hypot(dx, dz) / dt > 0.3) { const want = Math.atan2(-dx, -dz); if (a.rot == null) a.rot = want; let d = want - a.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); a.rot += d * Math.min(1, dt * 8); } // turn toward the direction of motion
         a.x = nx; a.z = nz;
         a.body.setNextKinematicTranslation({ x: a.x, y: a.ud.hh, z: a.z });
         if (a.rot != null) a.body.setNextKinematicRotation({ x: 0, y: Math.sin(a.rot / 2), z: 0, w: Math.cos(a.rot / 2) });

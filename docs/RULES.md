@@ -39,3 +39,16 @@ Engine: Rapier 3D, fixed step 1/60 s (the original ticked at 20 Hz, i.e. 0.05 s:
 | P12 | Number cubes | axis-aligned (yaw 0) in stages 5 and 9; static; text bold upright | f2420 (stage 5), f4200–4600 (stage 9): the apparent slant is perspective only | `addCube` |
 | P13 | Stage 1 matrix ball | arrives from the camera side 3.47 s after the zoom-in starts (video f211–f217, diameter 190 → 76 px in 0.2 s), then rests on the meadow right of the stone ring; the player's first pull (f262–f276) throws it to the right, off the board | frames f205–f280 | `def.dropIn` |
 | P14 | Pegs (stage 5) | 36 short capsules lying flat on the board, R = 0.25, measured yaw | f2420 | `S5_PEGS` |
+
+## Final-state addendum (Rounds 6-9)
+| Topic | Rule / implementation |
+|---|---|
+| Score feedback | No "+N" popup (not in the video). Score box digits flash red->grey->teal->white (`sflash`), the hole's number box flashes red/blank (`holeFlash`). |
+| Animals | Kinematic bodies following measured video tracks (`[frame, px, py]`, t = (frame - t0)/30). Tracks go through `smoothTrack` (retime to <= 0.6·vmax, cubic Hermite, tangents <= 0.7·vmax, zero at stops). Heading turns toward the motion direction (`rot0` = start heading), walk cycle only while moving. Decorative (non-physics) animation only in the stage 5 top strip (scripted triceratops timeline, cycle (3376-2314)/30 s). |
+| Matrix (dark) ball | Not on the board at start; drops in from the camera at the video time (`armDrop`); stage 4 at (452,404) lifted 0.5 u. |
+| Stage 4 rack | White balls: restitution 0.9, linear/angular damping 0 (`ballRest`, `ballDamp`); blue ball density 4.0. |
+| Stage 1 | Stone slab (660,603) yaw 9 deg, per-face stone texture; raccoon idles until f548. |
+| Menu | Real 3D previews, each clipped to its green box by material clipping planes (`localClippingEnabled`); label panels dark translucent with white border, 20u text. |
+| HUD | Silver-bezel score box, two-line banner (font limited so nothing clips), HUD shifted left by `--hs` only if room exists; result panels shifted below HUD by `--rs`. |
+| Layout checks | tests/mikire.mjs (952 checks: overlap/clipping, 17 languages, many viewports), tests/play.mjs (97), tests/qa_live.mjs (104, live). |
+| Ranking safety | Tests only use `?rankapi=test` / `off`; never touch production ranking DBs. |
