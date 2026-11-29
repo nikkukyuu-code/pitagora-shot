@@ -91,7 +91,7 @@ export class Stage {
     (d.cubes || []).forEach(c => this.addCube(c));
     (d.animals || []).forEach(a => this.addAnimal(a));
     if (d.cubeStyle === 'float') this.addCubeShadows();
-    if (this.physics) this.holdAll();
+    if (this.physics) { this.holdAll(); this.findSupports(); }
   }
   // ---------- static scenery ----------
   mat(name) {
@@ -402,8 +402,8 @@ export class Stage {
     const tb = d.table, cs = tb.top.map(p => this.W(p[0], p[1], tb.H));
     const tx = cs.reduce((s, p) => s + p[0], 0) / 4, tz = cs.reduce((s, p) => s + p[1], 0) / 4;
     const tw = Math.abs(cs[1][0] - cs[0][0]), tl = Math.abs(cs[2][1] - cs[0][1]);
-    const tableTop = this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.6 });
-    const tableLeg = this.addBox({ x: tx + 0.2, y: (tb.H - 0.4) / 2, z: tz + tl / 2 - 0.2, sx: 1.2, sy: tb.H - 0.4, sz: 1.2, mat: 'dwood', dyn: false });
+    const tableTop = this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.1 }); // slick contact between top and pillar: once the pillar is hit the top slides off and the pillar tips (friction 0.6 propped the pillar up)
+    const tableLeg = this.addBox({ x: tx + 0.2, y: (tb.H - 0.4) / 2, z: tz + tl / 2 - 0.2, sx: 1.2, sy: tb.H - 0.4, sz: 1.2, mat: 'dwood', dyn: false, fric: 0.1 });
     if (tableTop && tableLeg) tableLeg.wakeWith = [tableTop]; // the pillar carries the table: taking the pillar frees the top (and the balls on it) too
     d.tableBalls.forEach(b => { const [bx, bz] = this.W(b[0], b[1], tb.H + 0.8); this.addBallAt(bx, tb.H + 0.6, bz, b[2] === 'dark' ? 'dark' : 'table', 0.55); });
     // table balls sit on the table top
@@ -496,6 +496,7 @@ export class Stage {
       const gx = (H(p.x + e, p.z) - H(p.x - e, p.z)) / (2 * e), gz = (H(p.x, p.z + e) - H(p.x, p.z - e)) / (2 * e); if (gx === 0 && gz === 0) return;
       const v = it.body.linvel(); it.body.setLinvel({ x: v.x - GRAVITY * gx * dt, y: v.y, z: v.z - GRAVITY * gz * dt }, true);
     });
+    this.checkSupports(dt);
     { const k = this.substeps || 1; this.world.timestep = dt / k; for (let i = 0; i < k; i++) this.world.step(); }
     if (this.shotUsed && !this.over) { this.ticks += dt * TICK_HZ; }
     this.checkHoles(); this.checkCubes();
@@ -564,6 +565,37 @@ export class Stage {
     else b.setBodyType(RAPIER.RigidBodyType.Fixed, true);
   }
   // dynamic bodies sit exactly at their designed rest pose until something hits them (no settling, no sliding into the dish before the shot)
+  // a pillar that carries a raised platform (stage 1 table leg under the table top): the pair forms a support group
+  findSupports() {
+    const L = this.items.filter(i => i.latent && i.size && i.kind === 'box'); this.supports = [];
+    for (const pil of L) for (const plat of L) {
+      if (pil === plat) continue; const a = pil.body.translation(), b = plat.body.translation(); const aTop = a.y + pil.size[1] / 2, bBot = b.y - plat.size[1] / 2;
+      if (bBot < 0.3 || Math.abs(aTop - bBot) > 0.06) continue;
+      if (Math.abs(a.x - b.x) > (pil.size[0] + plat.size[0]) / 2 || Math.abs(a.z - b.z) > (pil.size[2] + plat.size[2]) / 2) continue;
+      let g = this.supports.find(s => s.members.includes(pil) || s.members.includes(plat)); if (!g) { g = { members: [], done: false }; this.supports.push(g); }
+      [pil, plat].forEach(m => { if (!g.members.includes(m)) g.members.push(m); }); pil.role = 'pillar'; plat.role = 'platform';
+    }
+  }
+  // before each step: a moving dynamic body that is about to strike a support group (the pillar from any side, the platform from the side or below,
+  // not a ball rolling on top) frees the whole group, so the pillar can fall and the platform comes down with it
+  checkSupports(dt) {
+    if (!this.supports) return;
+    for (const g of this.supports) {
+      if (g.done) continue; if (g.members.some(m => !m.latent)) continue; // taken by the player: handled by wake/wakeLinked
+      for (const it of this.items) {
+        if (!it.dyn || it.alive === false || !it.body || it.kind === 'bar' || it.kind === 'peg') continue; if (it.body.isSleeping()) continue;
+        const v = it.body.linvel(), sp = Math.hypot(v.x, v.y, v.z); if (sp < 1.5) continue; const p = it.body.translation(); const r = it.kind === 'ball' ? it.r : Math.max(...it.size) / 2;
+        const q = { x: p.x + v.x * dt, y: p.y + v.y * dt, z: p.z + v.z * dt };
+        for (const m of g.members) {
+          const c = m.body.translation(), h = [m.size[0] / 2, m.size[1] / 2, m.size[2] / 2], pad = r + 0.12;
+          if (Math.abs(q.x - c.x) > h[0] + pad || Math.abs(q.z - c.z) > h[2] + pad || Math.abs(q.y - c.y) > h[1] + pad) continue;
+          if (m.role === 'platform' && q.y > c.y + h[1] - 0.05) continue; // on top of the platform: resting load, not a hit
+          g.done = true; g.hitBy = it; g.members.forEach(o => { if (o.latent) { this.wake(o); o.wasLatent = false; } o.body.wakeUp(); }); this.supportFalls = (this.supportFalls || 0) + 1; break;
+        }
+        if (g.done) break;
+      }
+    }
+  }
   holdAll() {
     const hold = this.items.filter(it => it.dyn && it.body && it.kind !== 'bar');
     // the engine wakes every new body on its first step, so do that step now and put everything back exactly where it was designed
