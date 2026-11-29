@@ -402,8 +402,9 @@ export class Stage {
     const tb = d.table, cs = tb.top.map(p => this.W(p[0], p[1], tb.H));
     const tx = cs.reduce((s, p) => s + p[0], 0) / 4, tz = cs.reduce((s, p) => s + p[1], 0) / 4;
     const tw = Math.abs(cs[1][0] - cs[0][0]), tl = Math.abs(cs[2][1] - cs[0][1]);
-    const tableTop = this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.1 }); // slick contact between top and pillar: once the pillar is hit the top slides off and the pillar tips (friction 0.6 propped the pillar up)
+    const tableTop = this.addBox({ x: tx, y: tb.H - 0.2, z: tz, sx: tw, sy: 0.4, sz: tl, mat: 'wood', dyn: false, fric: 0.1 });
     const tableLeg = this.addBox({ x: tx + 0.2, y: (tb.H - 0.4) / 2, z: tz + tl / 2 - 0.2, sx: 1.2, sy: tb.H - 0.4, sz: 1.2, mat: 'dwood', dyn: false, fric: 0.1 });
+    if (this.physics && tableTop && tableLeg) this.joinPair(tableLeg, tableTop); // the table is bolted to its pillar: once freed (hit) the whole table falls over together
     if (tableTop && tableLeg) tableLeg.wakeWith = [tableTop]; // the pillar carries the table: taking the pillar frees the top (and the balls on it) too
     d.tableBalls.forEach(b => { const [bx, bz] = this.W(b[0], b[1], tb.H + 0.8); this.addBallAt(bx, tb.H + 0.6, bz, b[2] === 'dark' ? 'dark' : 'table', 0.55); });
     // table balls sit on the table top
@@ -549,9 +550,16 @@ export class Stage {
     }
   }
   ballCount() { return this.items.filter(i => i.kind === 'ball' && i.alive && i.type === 'white').length; }
+  // rigid joint between a pillar and the platform it carries (contacts between the two are off); removed when the player takes the pillar, restored when the pull is cancelled
+  joinPair(a, b) {
+    const pa = a.body.translation(), pb = b.body.translation(), hy = a.size[1] / 2; const I = { x: 0, y: 0, z: 0, w: 1 };
+    const data = RAPIER.JointData.fixed({ x: 0, y: hy, z: 0 }, I, { x: pa.x - pb.x, y: pa.y + hy - pb.y, z: pa.z - pb.z }, I);
+    const j = this.world.createImpulseJoint(data, a.body, b.body, true); j.setContactsEnabled(false); a.joint = j; b.joint = j; a.pairWith = b; b.pairWith = a;
+  }
   // a latent (fixed) object becomes a real dynamic body when the player takes it; spinner bars stop their scripted spin for good
-  wake(it) {
-    if (!it.latent || !it.body) return; it.wasLatent = true; it.latent = false; it.dyn = true; const b = it.body;
+  wake(it, keepJoint) {
+    if (!it.latent || !it.body) return; it.wasLatent = true; it.latent = false;
+    if (it.joint && !keepJoint) { this.world.removeImpulseJoint(it.joint, true); it.brokenWith = it.pairWith; it.joint = it.pairWith.joint = null; } it.dyn = true; const b = it.body;
     b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setLinearDamping(it.kind === 'bar' ? 0.3 : 0.3); b.setAngularDamping(0.6); b.enableCcd(true);
     if (it.mover) { it.mover.stopped = true; this.movers = this.movers.filter(m => m !== it.mover); }
   }
@@ -560,6 +568,7 @@ export class Stage {
   // the player let go of a taken object without shooting: it goes back to being scenery (bars resume their spin)
   relatch(it) {
     if (!it.wasLatent) return; it.wasLatent = false; it.latent = true; it.dyn = false; const b = it.body;
+    if (it.brokenWith && !it.joint && it.brokenWith.latent) { b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setBodyType(RAPIER.RigidBodyType.Fixed, true); this.joinPair(it, it.brokenWith); it.brokenWith = null; return; }
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (it.mover) { b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); it.mover.stopped = false; if (!this.movers.includes(it.mover)) this.movers.push(it.mover); }
     else b.setBodyType(RAPIER.RigidBodyType.Fixed, true);
@@ -581,6 +590,8 @@ export class Stage {
   checkSupports(dt) {
     if (!this.supports) return;
     for (const g of this.supports) {
+      // a freed table stays bolted to its pillar until the pillar has leant past its tipping angle (~12 deg), then the bolt gives way: pillar and table fall on their own
+      if (g.done && !g.unbolted) { const pil = g.members.find(m => m.role === 'pillar'); if (!pil.joint) g.unbolted = true; else { const q = pil.body.rotation(); if (1 - 2 * (q.x * q.x + q.z * q.z) < Math.cos(12 * Math.PI / 180)) { const pw = pil.pairWith; this.world.removeImpulseJoint(pil.joint, true); pil.joint = pw.joint = null; g.unbolted = true; } } }
       if (g.done) continue; if (g.members.some(m => !m.latent)) continue; // taken by the player: handled by wake/wakeLinked
       for (const it of this.items) {
         if (!it.dyn || it.alive === false || !it.body || it.kind === 'bar' || it.kind === 'peg') continue; if (it.body.isSleeping()) continue;
@@ -590,7 +601,7 @@ export class Stage {
           const c = m.body.translation(), h = [m.size[0] / 2, m.size[1] / 2, m.size[2] / 2], pad = r + 0.12;
           if (Math.abs(q.x - c.x) > h[0] + pad || Math.abs(q.z - c.z) > h[2] + pad || Math.abs(q.y - c.y) > h[1] + pad) continue;
           if (m.role === 'platform' && q.y > c.y + h[1] - 0.05) continue; // on top of the platform: resting load, not a hit
-          g.done = true; g.hitBy = it; g.members.forEach(o => { if (o.latent) { this.wake(o); o.wasLatent = false; } o.body.wakeUp(); }); this.supportFalls = (this.supportFalls || 0) + 1; break;
+          g.done = true; g.hitBy = it; g.members.forEach(o => { if (o.latent) { this.wake(o, true); o.wasLatent = false; } o.body.wakeUp(); }); this.supportFalls = (this.supportFalls || 0) + 1; break;
         }
         if (g.done) break;
       }
