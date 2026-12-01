@@ -77,3 +77,5 @@ button,select,input{font-family:inherit}
   #btnHome{right:98px;left:auto}
   #howto{left:8px;transform:none;top:70px;bottom:auto;width:min(214px,calc(50vw - 150px));padding:6px 8px;background:rgba(0,0,40,.7);font-size:11px;border-radius:6px;text-align:left}
 }
+
+#ver a{pointer-events:auto;color:#ffe08a;text-decoration:underline;padding:2px 4px}

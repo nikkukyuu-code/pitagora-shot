@@ -35,13 +35,14 @@ pre{margin:0;font-size:12.5px;line-height:1.4;white-space:pre-wrap;word-break:br
    ├─ assets/         textures cropped from the original video
    └─ vendor/         three.js + Rapier (3D physics)</pre></div>
   <div id="ver"></div>
+  <p id="gacp" style="text-align:center;font-size:12px;margin:6px 0 0"><a id="gac" href="https://game-ac.com/" target="_blank" rel="noopener" style="color:#ffe08a;white-space:nowrap"></a></p>
 </main>
 <script type="module">
-import { LANGS, t, setLang, getLang, detectLang } from './game/js/i18n.js';
-import { VERSION } from './game/js/version.js';
+import { LANGS, t, setLang, getLang, detectLang } from './game/js/i18n.js?v=20261202001238';
+import { VERSION } from './game/js/version.js?v=20261202001238';
 const sel = document.getElementById('lang');
 LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; sel.appendChild(o); });
-function paint() { document.title = t('title'); document.getElementById('title').textContent = t('title'); document.getElementById('howto').textContent = t('howto'); document.getElementById('play').textContent = '▶ ' + t('play'); document.getElementById('ver').textContent = t('version') + ' ' + VERSION; sel.value = getLang(); }
+function paint() { document.title = t('title'); document.getElementById('title').textContent = t('title'); document.getElementById('howto').textContent = t('howto'); document.getElementById('play').textContent = '▶ ' + t('play'); document.getElementById('ver').textContent = t('version') + ' ' + VERSION; document.getElementById('gac').textContent = t('iori'); sel.value = getLang(); }
 sel.addEventListener('change', () => { setLang(sel.value); paint(); });
 setLang(detectLang()); paint();
 </script>
