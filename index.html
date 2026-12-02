@@ -18,11 +18,20 @@ h1{margin:0;font-size:clamp(22px,6vw,34px)}
 .holes b{background:rgba(255,255,255,.18);border:1px solid #fff;padding:2px 12px;font-size:20px}
 pre{margin:0;font-size:12.5px;line-height:1.4;white-space:pre-wrap;word-break:break-all;color:#cfe0ff}
 #ver{text-align:center;font-size:11px;color:#cdd;margin-top:4px}
+
+/* featured listing links (game16.net / game-ac.com article pages) */
+.nk-feat { display:flex; flex-direction:column; gap:6px; width:min(100%, 540px); margin:8px auto; padding:0 8px; box-sizing:border-box; position:relative; z-index:3; }
+.nk-feat-a { display:block; text-align:center; text-decoration:none; font-weight:800; font-size:clamp(0.68rem, 3.1vw, 0.92rem); line-height:1.3; padding:8px 10px; border-radius:12px; letter-spacing:0; overflow-wrap:anywhere; box-shadow:0 2px 0 rgba(0,0,0,.28), 0 4px 10px rgba(0,0,0,.18); }
+.nk-feat-hh { background:linear-gradient(180deg,#ffb44a,#e07814); color:#2a1400; border:2px solid #ffe09a; }
+.nk-feat-stb { background:linear-gradient(180deg,#5b8cff,#2a4ad4); color:#fff; border:2px solid #c5d6ff; }
+.nk-feat-a:hover, .nk-feat-a:focus-visible { filter:brightness(1.07); outline:none; }
+@media (max-height:700px){ .nk-feat{ gap:4px; margin:4px auto; } .nk-feat-a{ padding:5px 8px; font-size:clamp(0.62rem, 2.8vw, 0.8rem);} }
 </style>
 </head>
 <body>
 <main>
   <div class="bar"><label class="langwrap">🌐<select id="lang" aria-label="language"></select></label><h1 id="title"></h1></div>
+  <nav class="nk-feat" id="nkFeat" aria-label="掲載サイト"><a class="nk-feat-a nk-feat-hh" id="featHh" href="https://game16.net/burage/rpg/rts/trick-house-battle/" target="_blank" rel="noopener">トリックハウスバトル – 無料ゲームnetで紹介中</a><a class="nk-feat-a nk-feat-stb" id="featStb" href="https://game-ac.com/free/shooting/yoko/space-trick-battle/" target="_blank" rel="noopener">スペーストリックバトル – アクションゲームの庵で紹介中</a></nav>
   <div class="card" id="howto"></div>
   <div class="card"><div class="holes"><b>1</b><b>3</b><b>10</b><b>15</b></div></div>
   <a class="play" id="play" href="game/"></a>
@@ -35,14 +44,13 @@ pre{margin:0;font-size:12.5px;line-height:1.4;white-space:pre-wrap;word-break:br
    ├─ assets/         textures cropped from the original video
    └─ vendor/         three.js + Rapier (3D physics)</pre></div>
   <div id="ver"></div>
-  <p id="gacp" style="text-align:center;font-size:12px;margin:6px 0 0"><a id="gac" href="https://game-ac.com/" target="_blank" rel="noopener" style="color:#ffe08a;white-space:nowrap"></a></p>
 </main>
 <script type="module">
-import { LANGS, t, setLang, getLang, detectLang } from './game/js/i18n.js?v=20261202001238';
-import { VERSION } from './game/js/version.js?v=20261202001238';
+import { LANGS, t, setLang, getLang, detectLang } from './game/js/i18n.js?v=20261202100928';
+import { VERSION } from './game/js/version.js?v=20261202100928';
 const sel = document.getElementById('lang');
 LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; sel.appendChild(o); });
-function paint() { document.title = t('title'); document.getElementById('title').textContent = t('title'); document.getElementById('howto').textContent = t('howto'); document.getElementById('play').textContent = '▶ ' + t('play'); document.getElementById('ver').textContent = t('version') + ' ' + VERSION; document.getElementById('gac').textContent = t('iori'); sel.value = getLang(); }
+function paint() { document.title = t('title'); document.getElementById('title').textContent = t('title'); document.getElementById('howto').textContent = t('howto'); document.getElementById('play').textContent = '▶ ' + t('play'); document.getElementById('ver').textContent = t('version') + ' ' + VERSION; document.getElementById('featHh').textContent = t('featHh'); document.getElementById('featStb').textContent = t('featStb'); sel.value = getLang(); }
 sel.addEventListener('change', () => { setLang(sel.value); paint(); });
 setLang(detectLang()); paint();
 </script>
