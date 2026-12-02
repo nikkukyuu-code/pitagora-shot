@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import * as WORLD from './world.js?v=r300124';
 import { STAGES } from './stages.js';
 import * as C from './camera.js';
-import { LANGS, t, setLang, getLang, detectLang } from './i18n.js?v=20261202120907';
+import { LANGS, t, setLang, getLang, detectLang } from './i18n.js?v=20261202131417';
 import * as R from './ranking.js';
-import { VERSION } from './version.js?v=20261202120907';
+import { VERSION } from './version.js?v=20261202131417';
 import { makeBigTrike } from './models.js';
 import * as T from './textures.js';
 
