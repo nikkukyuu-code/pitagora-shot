@@ -1,3 +1,3 @@
 // Player-visible version = publish time in Asia/Tokyo (YYYY-MM-DD HH:mm:ss)
-export const BUILD_TIME = 1796209953025; // epoch ms, set at publish
+export const BUILD_TIME = 1796230393456; // epoch ms, set at publish
 export const VERSION = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(BUILD_TIME)).replace('T', ' ');
