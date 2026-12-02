@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import * as WORLD from './world.js?v=r300124';
 import { STAGES } from './stages.js';
 import * as C from './camera.js';
-import { LANGS, t, setLang, getLang, detectLang } from './i18n.js?v=20261202100928';
+import { LANGS, t, setLang, getLang, detectLang } from './i18n.js?v=20261202120907';
 import * as R from './ranking.js';
-import { VERSION } from './version.js?v=20261202100928';
+import { VERSION } from './version.js?v=20261202120907';
 import { makeBigTrike } from './models.js';
 import * as T from './textures.js';
 
@@ -155,7 +155,7 @@ function refreshText() {
   document.title = t('title');
   $('title').textContent = t('title'); $('btnHome').textContent = t('home'); $('btnReset').textContent = t('reset');
   $('btnRetry').textContent = t('retry'); $('btnToMenu').textContent = t('menu'); $('nameSave').textContent = t('save'); $('nameIn').placeholder = t('name');
-  $('howto').textContent = t('howto'); $('ver').textContent = t('version') + ' ' + VERSION; $('featHh').textContent = t('featHh'); $('featStb').textContent = t('featStb');
+  $('howto').textContent = t('howto'); $('ver').textContent = t('version') + ' ' + VERSION; $('featHhFull').textContent = t('featHh'); $('featHhShort').textContent = t('featHhShort'); $('featStbFull').textContent = t('featStb'); $('featStbShort').textContent = t('featStbShort');
   [...$('menuLayer').children].forEach((b, i) => { b.children[0].textContent = t('hole', { n: i + 1 }); b.children[1].textContent = bestOf(i + 1); });
   $('rpBack').textContent = '← ' + t('back'); $('rpTitle').textContent = t('rankingBtn') + ' / ' + t('title'); $('rpSelLbl').textContent = t('selHole'); $('rpMenu').textContent = t('menu');
   const sel = $('rpHole'), cur = sel.value || '1'; sel.innerHTML = ''; for (let i = 1; i <= 9; i++) { const o = document.createElement('option'); o.value = i; o.textContent = t('hole', { n: i }); sel.appendChild(o); } sel.value = cur;
